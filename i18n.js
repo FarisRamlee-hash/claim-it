@@ -1,0 +1,292 @@
+/* ── Translations ─────────────────────────────────────────── */
+const TRANSLATIONS = {
+  en: {
+    /* Nav */
+    nav_dashboard:    'Dashboard',
+    nav_claims:       'Claims',
+    nav_projects:     'Projects',
+    nav_settings:     'Settings',
+
+    /* Topbar */
+    btn_new_claim:    '+ New Claim',
+    page_dashboard:   'Dashboard',
+    page_claims:      'All Claims',
+    page_projects:    'Projects',
+
+    /* Outstanding hero */
+    hero_outstanding: 'Total Outstanding',
+    hero_caption:     'across {n} unpaid claims',
+    hero_collected:   'Collected',
+    hero_retention:   'Retention Held',
+
+    /* Stat cards */
+    stat_total:       'Total Claims',
+    stat_paid:        'Paid',
+    stat_pending:     'Pending',
+    stat_overdue:     'Overdue',
+
+    /* Aging */
+    aging_title:      'Overdue Aging',
+    aging_subtitle:   'Unpaid claims by age',
+    aging_current:    '0–30 days',
+    aging_30:         '31–60 days',
+    aging_60:         '61–90 days',
+    aging_90:         '90+ days',
+
+    /* Chart */
+    chart_title:      'Payment Overview',
+    chart_period:     'All time',
+    chart_center:     'TOTAL',
+    legend_paid:      'Paid',
+    legend_pending:   'Pending',
+    legend_overdue:   'Overdue',
+
+    /* Recent / Top projects */
+    recent_title:     'Recent Claims',
+    recent_viewall:   'View all',
+    recent_empty:     'No claims yet. Add your first claim.',
+    top_projects:     'Top Projects',
+    top_subtitle:     'By outstanding amount',
+
+    /* Claims */
+    claims_title:     'All Claims',
+    search_ph:        'Search claims…',
+    filter_all:       'All Status',
+    filter_paid:      'Paid',
+    filter_pending:   'Pending',
+    filter_overdue:   'Overdue',
+    filter_all_proj:  'All Projects',
+    col_claimno:      'Claim No.',
+    col_project:      'Project',
+    col_client:       'Client',
+    col_type:         'Type',
+    col_amount:       'Amount (RM)',
+    col_nett:         'Nett (RM)',
+    col_claimdate:    'Claim Date',
+    col_duedate:      'Due Date',
+    col_status:       'Status',
+    col_actions:      'Actions',
+    table_empty:      'No claims found.',
+
+    /* Projects */
+    projects_empty:   'No projects yet. Claims will appear here grouped by project.',
+    proj_total:       'Total Claimed',
+    proj_received:    'Received',
+    proj_outstanding: 'Outstanding',
+    proj_claims:      'claims',
+    proj_progress:    'Collection Progress',
+
+    /* Badges */
+    badge_paid:       'Paid',
+    badge_pending:    'Pending',
+    badge_overdue:    'Overdue',
+
+    /* Claim types */
+    type_pc:          'Progress Claim',
+    type_final:       'Final Claim',
+    type_vo:          'Variation Order',
+    type_retention:   'Retention Release',
+
+    /* Modal */
+    modal_new:        'New Claim',
+    modal_edit:       'Edit Claim',
+    label_claimno:    'Claim Number *',
+    label_status:     'Status *',
+    label_type:       'Claim Type *',
+    label_project:    'Project Name *',
+    label_client:     'Client / Main Contractor *',
+    label_amount:     'Claim Amount (RM) *',
+    label_retention:  'Retention (%)',
+    label_amtpaid:    'Amount Paid (RM)',
+    label_claimdate:  'Claim Date *',
+    label_duedate:    'Due Date',
+    label_notes:      'Notes',
+    ph_claimno:       'e.g. CLM-001',
+    ph_project:       'e.g. KLCC Tower Renovation',
+    ph_client:        'e.g. ABC Construction Sdn Bhd',
+    ph_amount:        '0.00',
+    ph_notes:         'Additional remarks…',
+    btn_cancel:       'Cancel',
+    btn_save:         'Save Claim',
+    btn_print:        'Print / PDF',
+    nett_preview:     'Nett after retention',
+
+    /* Delete modal */
+    del_title:        'Delete Claim',
+    del_body:         'Are you sure you want to delete this claim? This action cannot be undone.',
+    btn_delete:       'Delete',
+
+    /* Settings modal */
+    settings_title:   'Company Settings',
+    settings_intro:   'Your company details appear on printed claim certificates.',
+    set_name:         'Company Name',
+    set_regno:        'Registration No.',
+    set_address:      'Address',
+    set_phone:        'Phone',
+    set_email:        'Email',
+    set_retention:    'Default Retention (%)',
+    btn_save_set:     'Save Settings',
+
+    /* Print certificate */
+    print_title:      'PAYMENT CLAIM CERTIFICATE',
+    print_to:         'To',
+    print_re:         'Re: Project',
+    print_claimno:    'Claim No.',
+    print_claimdate:  'Claim Date',
+    print_duedate:    'Due Date',
+    print_type:       'Type',
+    print_gross:      'Gross Claim Amount',
+    print_retention:  'Less: Retention',
+    print_nett:       'Nett Amount Claimed',
+    print_paid:       'Amount Paid',
+    print_balance:    'Balance Due',
+    print_status:     'Status',
+    print_signature:  'Authorised Signatory',
+    print_date:       'Date',
+    print_footer:     'This document is generated by ClaimIt.',
+
+    /* Company */
+    company_default:  'My Company',
+  },
+
+  bm: {
+    nav_dashboard:    'Papan Pemuka',
+    nav_claims:       'Tuntutan',
+    nav_projects:     'Projek',
+    nav_settings:     'Tetapan',
+
+    btn_new_claim:    '+ Tuntutan Baharu',
+    page_dashboard:   'Papan Pemuka',
+    page_claims:      'Semua Tuntutan',
+    page_projects:    'Projek',
+
+    hero_outstanding: 'Jumlah Tertunggak',
+    hero_caption:     'untuk {n} tuntutan belum dibayar',
+    hero_collected:   'Diterima',
+    hero_retention:   'Retensi Ditahan',
+
+    stat_total:       'Jumlah Tuntutan',
+    stat_paid:        'Dibayar',
+    stat_pending:     'Belum Selesai',
+    stat_overdue:     'Tertunggak',
+
+    aging_title:      'Penuaan Tertunggak',
+    aging_subtitle:   'Tuntutan belum dibayar mengikut usia',
+    aging_current:    '0–30 hari',
+    aging_30:         '31–60 hari',
+    aging_60:         '61–90 hari',
+    aging_90:         '90+ hari',
+
+    chart_title:      'Gambaran Pembayaran',
+    chart_period:     'Sepanjang Masa',
+    chart_center:     'JUMLAH',
+    legend_paid:      'Dibayar',
+    legend_pending:   'Belum Selesai',
+    legend_overdue:   'Tertunggak',
+
+    recent_title:     'Tuntutan Terkini',
+    recent_viewall:   'Lihat Semua',
+    recent_empty:     'Tiada tuntutan lagi. Tambah tuntutan pertama anda.',
+    top_projects:     'Projek Utama',
+    top_subtitle:     'Mengikut jumlah tertunggak',
+
+    claims_title:     'Semua Tuntutan',
+    search_ph:        'Cari tuntutan…',
+    filter_all:       'Semua Status',
+    filter_paid:      'Dibayar',
+    filter_pending:   'Belum Selesai',
+    filter_overdue:   'Tertunggak',
+    filter_all_proj:  'Semua Projek',
+    col_claimno:      'No. Tuntutan',
+    col_project:      'Projek',
+    col_client:       'Klien',
+    col_type:         'Jenis',
+    col_amount:       'Jumlah (RM)',
+    col_nett:         'Bersih (RM)',
+    col_claimdate:    'Tarikh Tuntutan',
+    col_duedate:      'Tarikh Matang',
+    col_status:       'Status',
+    col_actions:      'Tindakan',
+    table_empty:      'Tiada tuntutan dijumpai.',
+
+    projects_empty:   'Tiada projek lagi. Tuntutan akan dikumpulkan mengikut projek di sini.',
+    proj_total:       'Jumlah Dituntut',
+    proj_received:    'Diterima',
+    proj_outstanding: 'Tertunggak',
+    proj_claims:      'tuntutan',
+    proj_progress:    'Kemajuan Kutipan',
+
+    badge_paid:       'Dibayar',
+    badge_pending:    'Belum Selesai',
+    badge_overdue:    'Tertunggak',
+
+    type_pc:          'Tuntutan Kemajuan',
+    type_final:       'Tuntutan Akhir',
+    type_vo:          'Arahan Perubahan',
+    type_retention:   'Pelepasan Retensi',
+
+    modal_new:        'Tuntutan Baharu',
+    modal_edit:       'Edit Tuntutan',
+    label_claimno:    'Nombor Tuntutan *',
+    label_status:     'Status *',
+    label_type:       'Jenis Tuntutan *',
+    label_project:    'Nama Projek *',
+    label_client:     'Klien / Kontraktor Utama *',
+    label_amount:     'Jumlah Tuntutan (RM) *',
+    label_retention:  'Retensi (%)',
+    label_amtpaid:    'Jumlah Dibayar (RM)',
+    label_claimdate:  'Tarikh Tuntutan *',
+    label_duedate:    'Tarikh Matang',
+    label_notes:      'Nota',
+    ph_claimno:       'cth. CLM-001',
+    ph_project:       'cth. Renovasi Menara KLCC',
+    ph_client:        'cth. ABC Construction Sdn Bhd',
+    ph_amount:        '0.00',
+    ph_notes:         'Catatan tambahan…',
+    btn_cancel:       'Batal',
+    btn_save:         'Simpan Tuntutan',
+    btn_print:        'Cetak / PDF',
+    nett_preview:     'Bersih selepas retensi',
+
+    del_title:        'Padam Tuntutan',
+    del_body:         'Adakah anda pasti ingin memadam tuntutan ini? Tindakan ini tidak boleh dibatalkan.',
+    btn_delete:       'Padam',
+
+    settings_title:   'Tetapan Syarikat',
+    settings_intro:   'Maklumat syarikat anda akan muncul pada sijil tuntutan yang dicetak.',
+    set_name:         'Nama Syarikat',
+    set_regno:        'No. Pendaftaran',
+    set_address:      'Alamat',
+    set_phone:        'Telefon',
+    set_email:        'Emel',
+    set_retention:    'Retensi Lalai (%)',
+    btn_save_set:     'Simpan Tetapan',
+
+    print_title:      'SIJIL TUNTUTAN BAYARAN',
+    print_to:         'Kepada',
+    print_re:         'Perkara: Projek',
+    print_claimno:    'No. Tuntutan',
+    print_claimdate:  'Tarikh Tuntutan',
+    print_duedate:    'Tarikh Matang',
+    print_type:       'Jenis',
+    print_gross:      'Jumlah Tuntutan Kasar',
+    print_retention:  'Tolak: Retensi',
+    print_nett:       'Jumlah Bersih Dituntut',
+    print_paid:       'Jumlah Dibayar',
+    print_balance:    'Baki Tertunggak',
+    print_status:     'Status',
+    print_signature:  'Tandatangan Diberi Kuasa',
+    print_date:       'Tarikh',
+    print_footer:     'Dokumen ini dijana oleh ClaimIt.',
+
+    company_default:  'Syarikat Saya',
+  },
+};
+
+let currentLang = localStorage.getItem('claimit_lang') || 'en';
+function t(key, vars) {
+  let str = (TRANSLATIONS[currentLang] || TRANSLATIONS.en)[key] || key;
+  if (vars) Object.keys(vars).forEach(k => { str = str.replace('{' + k + '}', vars[k]); });
+  return str;
+}
+function setLang(lang) { currentLang = lang; localStorage.setItem('claimit_lang', lang); }

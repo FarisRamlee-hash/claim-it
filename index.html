@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClaimIt — Payment Claim Tracker</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="i18n.js"></script>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+        <path d="M10 2L2 7l8 5 8-5-8-5z"/><path d="M2 13l8 5 8-5"/><path d="M2 10l8 5 8-5"/>
+      </svg>
+    </div>
+    <span>ClaimIt</span>
+  </div>
+  <nav class="sidebar-nav">
+    <a href="#" class="nav-item active" data-view="dashboard">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 10a8 8 0 1116 0A8 8 0 012 10zm8-4a1 1 0 00-1 1v3a1 1 0 00.293.707l2 2a1 1 0 001.414-1.414L11 9.586V7a1 1 0 00-1-1z"/></svg>
+      <span data-i18n="nav_dashboard">Dashboard</span>
+    </a>
+    <a href="#" class="nav-item" data-view="claims">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd"/></svg>
+      <span data-i18n="nav_claims">Claims</span>
+    </a>
+    <a href="#" class="nav-item" data-view="projects">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/></svg>
+      <span data-i18n="nav_projects">Projects</span>
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <button class="settings-btn" id="settingsBtn">
+      <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/></svg>
+      <span data-i18n="nav_settings">Settings</span>
+    </button>
+    <div class="company-badge">
+      <div class="company-avatar" id="companyInitial">M</div>
+      <span id="companyNameSidebar" data-i18n="company_default">My Company</span>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1 class="page-title" id="pageTitle" data-i18n="page_dashboard">Dashboard</h1>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-lang" id="langToggle" title="Toggle language">
+        <span class="lang-flag" id="langFlag">🇬🇧</span>
+        <span class="lang-label" id="langLabel">BM</span>
+      </button>
+      <button class="btn btn-primary" id="addClaimBtn">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="16" height="16"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
+        <span data-i18n="btn_new_claim">+ New Claim</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- DASHBOARD VIEW -->
+  <section id="view-dashboard" class="view active">
+
+    <!-- HERO: Outstanding -->
+    <div class="hero-card">
+      <div class="hero-orb"></div>
+      <div class="hero-orb hero-orb--2"></div>
+      <div class="hero-content">
+        <div class="hero-main">
+          <span class="hero-label" data-i18n="hero_outstanding">Total Outstanding</span>
+          <span class="hero-value" id="heroOutstanding">RM 0.00</span>
+          <span class="hero-caption" id="heroCaption">across 0 unpaid claims</span>
+        </div>
+        <div class="hero-side">
+          <div class="hero-stat">
+            <span class="hero-stat-label" data-i18n="hero_collected">Collected</span>
+            <span class="hero-stat-value" id="heroCollected">RM 0.00</span>
+          </div>
+          <div class="hero-stat">
+            <span class="hero-stat-label" data-i18n="hero_retention">Retention Held</span>
+            <span class="hero-stat-value" id="heroRetention">RM 0.00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STAT CARDS -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon stat-icon--blue">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-label" data-i18n="stat_total">Total Claims</span>
+          <span class="stat-value" id="statTotal">0</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon stat-icon--green">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-label" data-i18n="stat_paid">Paid</span>
+          <span class="stat-value" id="statPaid">0</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon stat-icon--amber">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-label" data-i18n="stat_pending">Pending</span>
+          <span class="stat-value" id="statPending">0</span>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon stat-icon--red">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-label" data-i18n="stat_overdue">Overdue</span>
+          <span class="stat-value" id="statOverdue">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHART + AGING -->
+    <div class="dashboard-grid">
+
+      <!-- DONUT CHART -->
+      <div class="card chart-card">
+        <div class="card-header">
+          <h2 class="card-title" data-i18n="chart_title">Payment Overview</h2>
+          <span class="card-subtitle" data-i18n="chart_period">All time</span>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="claimChart"></canvas>
+          <div class="chart-center">
+            <span class="chart-total-label" data-i18n="chart_center">TOTAL</span>
+            <span class="chart-total-value" id="chartTotalAmount">RM 0</span>
+          </div>
+        </div>
+        <div class="chart-legend">
+          <div class="legend-item">
+            <span class="legend-dot legend-dot--green"></span>
+            <span class="legend-label" data-i18n="legend_paid">Paid</span>
+            <span class="legend-amount" id="legendPaid">RM 0</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-dot legend-dot--amber"></span>
+            <span class="legend-label" data-i18n="legend_pending">Pending</span>
+            <span class="legend-amount" id="legendPending">RM 0</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-dot legend-dot--red"></span>
+            <span class="legend-label" data-i18n="legend_overdue">Overdue</span>
+            <span class="legend-amount" id="legendOverdue">RM 0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- AGING + TOP PROJECTS -->
+      <div class="right-stack">
+
+        <div class="card aging-card">
+          <div class="card-header">
+            <h2 class="card-title" data-i18n="aging_title">Overdue Aging</h2>
+            <span class="card-subtitle" data-i18n="aging_subtitle">Unpaid claims by age</span>
+          </div>
+          <div class="aging-rows" id="agingRows">
+            <!-- rendered -->
+          </div>
+        </div>
+
+        <div class="card top-projects-card">
+          <div class="card-header">
+            <h2 class="card-title" data-i18n="top_projects">Top Projects</h2>
+            <a href="#" class="card-link" data-view="projects" data-i18n="recent_viewall">View all</a>
+          </div>
+          <div class="top-projects-list" id="topProjectsList">
+            <!-- rendered -->
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RECENT CLAIMS (full width below) -->
+    <div class="card recent-card recent-card--full">
+      <div class="card-header">
+        <h2 class="card-title" data-i18n="recent_title">Recent Claims</h2>
+        <a href="#" class="card-link" data-view="claims" data-i18n="recent_viewall">View all</a>
+      </div>
+      <div class="recent-list" id="recentList"></div>
+    </div>
+
+  </section>
+
+  <!-- CLAIMS VIEW -->
+  <section id="view-claims" class="view">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title" data-i18n="claims_title">All Claims</h2>
+        <div class="filter-row">
+          <input type="text" class="input search-input" id="searchInput" data-i18n-ph="search_ph" placeholder="Search claims…" />
+          <select class="input select-input" id="filterProject">
+            <option value="" data-i18n="filter_all_proj">All Projects</option>
+          </select>
+          <select class="input select-input" id="filterStatus">
+            <option value="" data-i18n="filter_all">All Status</option>
+            <option value="paid" data-i18n="filter_paid">Paid</option>
+            <option value="pending" data-i18n="filter_pending">Pending</option>
+            <option value="overdue" data-i18n="filter_overdue">Overdue</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <table class="claims-table" id="claimsTable">
+          <thead>
+            <tr>
+              <th data-i18n="col_claimno">Claim No.</th>
+              <th data-i18n="col_project">Project</th>
+              <th data-i18n="col_type">Type</th>
+              <th data-i18n="col_amount">Amount (RM)</th>
+              <th data-i18n="col_nett">Nett (RM)</th>
+              <th data-i18n="col_duedate">Due Date</th>
+              <th data-i18n="col_status">Status</th>
+              <th data-i18n="col_actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="claimsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROJECTS VIEW -->
+  <section id="view-projects" class="view">
+    <div class="projects-grid" id="projectsGrid">
+      <!-- rendered -->
+    </div>
+  </section>
+
+</main>
+
+<!-- ADD / EDIT MODAL -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" id="modalTitle" data-i18n="modal_new">New Claim</h2>
+      <button class="modal-close" id="modalClose">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+      </button>
+    </div>
+    <form class="modal-body" id="claimForm">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_claimno">Claim Number *</label>
+          <input type="text" class="input" id="f-claimNo" data-i18n-ph="ph_claimno" placeholder="e.g. CLM-001" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_type">Claim Type *</label>
+          <select class="input" id="f-type" required>
+            <option value="pc">Progress Claim</option>
+            <option value="final">Final Claim</option>
+            <option value="vo">Variation Order</option>
+            <option value="retention">Retention Release</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="label_project">Project Name *</label>
+        <input type="text" class="input" id="f-project" list="projectList" data-i18n-ph="ph_project" placeholder="e.g. KLCC Tower Renovation" required />
+        <datalist id="projectList"></datalist>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="label_client">Client / Main Contractor *</label>
+        <input type="text" class="input" id="f-client" data-i18n-ph="ph_client" placeholder="e.g. ABC Construction Sdn Bhd" required />
+      </div>
+      <div class="form-row form-row--3">
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_amount">Claim Amount (RM) *</label>
+          <input type="number" class="input" id="f-amount" placeholder="0.00" min="0" step="0.01" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_retention">Retention (%)</label>
+          <input type="number" class="input" id="f-retention" placeholder="5" min="0" max="100" step="0.1" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_amtpaid">Amount Paid (RM)</label>
+          <input type="number" class="input" id="f-amountPaid" placeholder="0.00" min="0" step="0.01" />
+        </div>
+      </div>
+      <div class="nett-preview" id="nettPreview">
+        <span data-i18n="nett_preview">Nett after retention</span>
+        <strong id="nettValue">RM 0.00</strong>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_status">Status *</label>
+          <select class="input" id="f-status" required>
+            <option value="pending" data-i18n="filter_pending">Pending</option>
+            <option value="paid" data-i18n="filter_paid">Paid</option>
+            <option value="overdue" data-i18n="filter_overdue">Overdue</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_claimdate">Claim Date *</label>
+          <input type="date" class="input" id="f-claimDate" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_duedate">Due Date</label>
+          <input type="date" class="input" id="f-dueDate" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="label_notes">Notes</label>
+        <textarea class="input textarea" id="f-notes" rows="2" data-i18n-ph="ph_notes" placeholder="Additional remarks…"></textarea>
+      </div>
+      <input type="hidden" id="f-id" />
+    </form>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="cancelBtn" data-i18n="btn_cancel">Cancel</button>
+      <button class="btn btn-primary" id="saveBtn" data-i18n="btn_save">Save Claim</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM MODAL -->
+<div class="modal-overlay" id="deleteOverlay">
+  <div class="modal modal--sm">
+    <div class="modal-header">
+      <h2 class="modal-title" data-i18n="del_title">Delete Claim</h2>
+      <button class="modal-close" id="deleteClose">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="del-body-text" data-i18n="del_body" style="color:var(--text-2);margin:0;line-height:1.6;">Are you sure you want to delete this claim? This action cannot be undone.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="deleteCancelBtn" data-i18n="btn_cancel">Cancel</button>
+      <button class="btn btn-danger" id="deleteConfirmBtn" data-i18n="btn_delete">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settingsOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title" data-i18n="settings_title">Company Settings</h2>
+      <button class="modal-close" id="settingsClose">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+      </button>
+    </div>
+    <form class="modal-body" id="settingsForm">
+      <p class="settings-intro" data-i18n="settings_intro" style="color:var(--text-3);font-size:12.5px;margin:0 0 6px;">Your company details appear on printed claim certificates.</p>
+      <div class="form-group">
+        <label class="form-label" data-i18n="set_name">Company Name</label>
+        <input type="text" class="input" id="s-name" placeholder="ABC Construction Sdn Bhd" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" data-i18n="set_regno">Registration No.</label>
+          <input type="text" class="input" id="s-regno" placeholder="202301012345" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="set_retention">Default Retention (%)</label>
+          <input type="number" class="input" id="s-retention" placeholder="5" min="0" max="100" step="0.1" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="set_address">Address</label>
+        <textarea class="input textarea" id="s-address" rows="2" placeholder="No. 1, Jalan Contoh, 50000 Kuala Lumpur"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" data-i18n="set_phone">Phone</label>
+          <input type="text" class="input" id="s-phone" placeholder="+60 3-1234 5678" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="set_email">Email</label>
+          <input type="email" class="input" id="s-email" placeholder="info@company.com" />
+        </div>
+      </div>
+    </form>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="settingsCancelBtn" data-i18n="btn_cancel">Cancel</button>
+      <button class="btn btn-primary" id="settingsSaveBtn" data-i18n="btn_save_set">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRINT TEMPLATE (only visible during print) -->
+<div id="printArea" class="print-area"></div>
+
+<!-- BOTTOM NAV (mobile) -->
+<nav class="bottom-nav" id="bottomNav">
+  <a href="#" class="bottom-nav-item active" data-view="dashboard">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+      <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+    </svg>
+    <span data-i18n="nav_dashboard">Dashboard</span>
+  </a>
+  <a href="#" class="bottom-nav-item" data-view="claims">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+      <polyline points="14,2 14,8 20,8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>
+    </svg>
+    <span data-i18n="nav_claims">Claims</span>
+  </a>
+  <button class="bottom-nav-fab" id="fabBtn">
+    <svg viewBox="0 0 20 20" fill="currentColor" width="22" height="22">
+      <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/>
+    </svg>
+  </button>
+  <a href="#" class="bottom-nav-item" data-view="projects">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+    </svg>
+    <span data-i18n="nav_projects">Projects</span>
+  </a>
+  <button class="bottom-nav-item bottom-nav-settings" id="bottomSettingsBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 110-4h.09A1.65 1.65 0 004.6 8a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V2a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H22a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+    </svg>
+    <span data-i18n="nav_settings">Settings</span>
+  </button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>

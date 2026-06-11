@@ -1,0 +1,722 @@
+/* ── State ───────────────────────────────────────────────── */
+const STORAGE_KEY  = 'claimit_claims';
+const SETTINGS_KEY = 'claimit_settings';
+
+let claims    = loadClaims();
+let settings  = loadSettings();
+let editingId = null;
+let deletingId = null;
+let chart = null;
+
+function loadClaims() {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(v) ? v.map(normalizeClaim) : seedData();
+  } catch { return seedData(); }
+}
+function normalizeClaim(c) {
+  return {
+    id: c.id,
+    claimNo:    c.claimNo,
+    type:       c.type || 'pc',
+    project:    c.project,
+    client:     c.client,
+    amount:     Number(c.amount) || 0,
+    retention:  c.retention != null ? Number(c.retention) : null,
+    amountPaid: Number(c.amountPaid) || 0,
+    claimDate:  c.claimDate,
+    dueDate:    c.dueDate,
+    status:     c.status,
+    notes:      c.notes || '',
+  };
+}
+function saveClaims() { localStorage.setItem(STORAGE_KEY, JSON.stringify(claims)); }
+
+function loadSettings() {
+  try {
+    return Object.assign({
+      name: 'My Company',
+      regno: '',
+      address: '',
+      phone: '',
+      email: '',
+      retention: 5,
+    }, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {});
+  } catch { return { name: 'My Company', regno: '', address: '', phone: '', email: '', retention: 5 }; }
+}
+function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+
+function seedData() {
+  const today = new Date();
+  const fmt = d => d.toISOString().slice(0, 10);
+  const ago = n => { const d = new Date(today); d.setDate(d.getDate() - n); return fmt(d); };
+  const fwd = n => { const d = new Date(today); d.setDate(d.getDate() + n); return fmt(d); };
+  return [
+    { id: uid(), claimNo: 'CLM-001', type: 'pc',  project: 'KLCC Tower Renovation', client: 'ABC Construction Sdn Bhd', amount: 85000,  retention: 5, amountPaid: 85000, claimDate: ago(45), dueDate: ago(15), status: 'paid',    notes: 'Progress claim for substructure works.' },
+    { id: uid(), claimNo: 'CLM-002', type: 'pc',  project: 'Subang Highway Bypass', client: 'Mega Infra Berhad',        amount: 120000, retention: 5, amountPaid: 0,     claimDate: ago(20), dueDate: fwd(10), status: 'pending', notes: '' },
+    { id: uid(), claimNo: 'CLM-003', type: 'pc',  project: 'Putrajaya Office Park', client: 'GHL Builders Sdn Bhd',     amount: 47500,  retention: 5, amountPaid: 0,     claimDate: ago(95), dueDate: ago(65), status: 'overdue', notes: 'Awaiting certification from QS.' },
+    { id: uid(), claimNo: 'CLM-004', type: 'pc',  project: 'KLCC Tower Renovation', client: 'ABC Construction Sdn Bhd', amount: 92000,  retention: 5, amountPaid: 92000, claimDate: ago(10), dueDate: fwd(20), status: 'paid',    notes: '' },
+    { id: uid(), claimNo: 'CLM-005', type: 'pc',  project: 'Penang Bridge Link',     client: 'THL Engineering Bhd',     amount: 63000,  retention: 5, amountPaid: 30000, claimDate: ago(5),  dueDate: fwd(25), status: 'pending', notes: 'Partial payment received on 3rd June.' },
+    { id: uid(), claimNo: 'CLM-006', type: 'vo',  project: 'Subang Highway Bypass', client: 'Mega Infra Berhad',        amount: 25000,  retention: 0, amountPaid: 0,     claimDate: ago(50), dueDate: ago(20), status: 'overdue', notes: 'VO-1 — additional retaining wall.' },
+  ];
+}
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/* ── DOM References ──────────────────────────────────────── */
+const $ = id => document.getElementById(id);
+
+const navItems       = document.querySelectorAll('.nav-item');
+const viewDash       = $('view-dashboard');
+const viewClaims     = $('view-claims');
+const viewProjects   = $('view-projects');
+const pageTitle      = $('pageTitle');
+
+const heroOutstanding = $('heroOutstanding');
+const heroCaption     = $('heroCaption');
+const heroCollected   = $('heroCollected');
+const heroRetention   = $('heroRetention');
+
+const statTotal     = $('statTotal');
+const statPaid      = $('statPaid');
+const statPending   = $('statPending');
+const statOverdue   = $('statOverdue');
+
+const legendPaid    = $('legendPaid');
+const legendPending = $('legendPending');
+const legendOverdue = $('legendOverdue');
+const chartTotal    = $('chartTotalAmount');
+
+const agingRows     = $('agingRows');
+const topProjects   = $('topProjectsList');
+const recentList    = $('recentList');
+const projectsGrid  = $('projectsGrid');
+
+const tableBody     = $('claimsTableBody');
+const searchInput   = $('searchInput');
+const filterStatus  = $('filterStatus');
+const filterProject = $('filterProject');
+const projectList   = $('projectList');
+
+const modalOverlay  = $('modalOverlay');
+const modalTitle    = $('modalTitle');
+const claimForm     = $('claimForm');
+const addClaimBtn   = $('addClaimBtn');
+const cancelBtn     = $('cancelBtn');
+const modalClose    = $('modalClose');
+const saveBtn       = $('saveBtn');
+const nettValue     = $('nettValue');
+
+const deleteOverlay    = $('deleteOverlay');
+const deleteClose      = $('deleteClose');
+const deleteCancelBtn  = $('deleteCancelBtn');
+const deleteConfirmBtn = $('deleteConfirmBtn');
+
+const settingsOverlay   = $('settingsOverlay');
+const settingsBtn       = $('settingsBtn');
+const bottomSettingsBtn = $('bottomSettingsBtn');
+const settingsClose     = $('settingsClose');
+const settingsCancelBtn = $('settingsCancelBtn');
+const settingsSaveBtn   = $('settingsSaveBtn');
+
+const bottomNavItems = document.querySelectorAll('.bottom-nav-item:not(.bottom-nav-settings)');
+const fabBtn         = $('fabBtn');
+const langToggle     = $('langToggle');
+const langFlag       = $('langFlag');
+const langLabel      = $('langLabel');
+
+const companyName    = $('companyNameSidebar');
+const companyInitial = $('companyInitial');
+
+/* ── i18n bindings ───────────────────────────────────────── */
+function applyTranslations() {
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  const isBM = currentLang === 'bm';
+  langFlag.textContent  = isBM ? '🇲🇾' : '🇬🇧';
+  langLabel.textContent = isBM ? 'EN' : 'BM';
+  langToggle.classList.toggle('active-bm', isBM);
+  document.documentElement.lang = isBM ? 'ms' : 'en';
+  // Refresh dynamic strings
+  pageTitle.textContent = t(currentView === 'dashboard' ? 'page_dashboard' : currentView === 'projects' ? 'page_projects' : 'page_claims');
+}
+
+langToggle.addEventListener('click', () => {
+  setLang(currentLang === 'en' ? 'bm' : 'en');
+  applyTranslations();
+  renderAll();
+});
+
+/* ── Navigation ──────────────────────────────────────────── */
+let currentView = 'dashboard';
+
+function showView(name) {
+  currentView = name;
+  viewDash.classList.toggle('active', name === 'dashboard');
+  viewClaims.classList.toggle('active', name === 'claims');
+  viewProjects.classList.toggle('active', name === 'projects');
+  pageTitle.textContent = t(name === 'dashboard' ? 'page_dashboard' : name === 'projects' ? 'page_projects' : 'page_claims');
+  navItems.forEach(n => n.classList.toggle('active', n.dataset.view === name));
+  bottomNavItems.forEach(n => n.classList.toggle('active', n.dataset.view === name));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+navItems.forEach(item => item.addEventListener('click', e => { e.preventDefault(); showView(item.dataset.view); }));
+bottomNavItems.forEach(item => item.addEventListener('click', e => { e.preventDefault(); showView(item.dataset.view); }));
+if (fabBtn) fabBtn.addEventListener('click', openAddModal);
+
+document.addEventListener('click', e => {
+  const link = e.target.closest('[data-view]');
+  if (link && !link.classList.contains('nav-item') && !link.classList.contains('bottom-nav-item')) {
+    e.preventDefault();
+    showView(link.dataset.view);
+  }
+});
+
+/* ── Format Helpers ──────────────────────────────────────── */
+const fmtMoney = n => 'RM ' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtDate  = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('en-MY', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+
+function statusBadge(s) { return `<span class="badge badge--${s}">${t('badge_' + s)}</span>`; }
+
+function typePillLabel(type) {
+  return { pc: 'PC', final: 'Final', vo: 'VO', retention: 'Ret' }[type] || type;
+}
+function typeFullLabel(type) {
+  return { pc: t('type_pc'), final: t('type_final'), vo: t('type_vo'), retention: t('type_retention') }[type] || type;
+}
+
+function initials(str) {
+  return (str || '?').split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+}
+function iconColor(s)     { return { paid: 'rgba(68,222,140,0.14)', pending: 'rgba(255,201,71,0.14)', overdue: 'rgba(255,107,107,0.14)' }[s] || 'rgba(255,255,255,0.07)'; }
+function iconTextColor(s) { return { paid: '#44de8c', pending: '#ffc947', overdue: '#ff6b6b' }[s] || '#a0aad0'; }
+
+function nettOf(c) {
+  const r = c.retention != null ? c.retention : 0;
+  return Number(c.amount) * (1 - r / 100);
+}
+function outstandingOf(c) {
+  return Math.max(0, nettOf(c) - Number(c.amountPaid));
+}
+function retentionAmtOf(c) {
+  const r = c.retention != null ? c.retention : 0;
+  return Number(c.amount) * (r / 100);
+}
+function daysOverdue(c) {
+  if (c.status === 'paid' || !c.dueDate) return 0;
+  const due = new Date(c.dueDate + 'T00:00:00');
+  const today = new Date(); today.setHours(0,0,0,0);
+  return Math.max(0, Math.floor((today - due) / 86400000));
+}
+
+/* ── Stats / Hero / Chart ────────────────────────────────── */
+function calcStats() {
+  const paid    = claims.filter(c => c.status === 'paid');
+  const pending = claims.filter(c => c.status === 'pending');
+  const overdue = claims.filter(c => c.status === 'overdue');
+  const unpaid  = claims.filter(c => c.status !== 'paid');
+  const sumA = arr => arr.reduce((a, c) => a + Number(c.amount), 0);
+  return {
+    total: claims.length, paid: paid.length, pending: pending.length, overdue: overdue.length,
+    paidAmt: sumA(paid), pendingAmt: sumA(pending), overdueAmt: sumA(overdue), totalAmt: sumA(claims),
+    outstandingAmt: unpaid.reduce((a, c) => a + outstandingOf(c), 0),
+    unpaidCount:    unpaid.length,
+    collectedAmt:   claims.reduce((a, c) => a + Number(c.amountPaid), 0),
+    retentionAmt:   unpaid.reduce((a, c) => a + retentionAmtOf(c), 0),
+  };
+}
+
+function renderHero() {
+  const s = calcStats();
+  heroOutstanding.textContent = fmtMoney(s.outstandingAmt);
+  heroCaption.textContent     = t('hero_caption', { n: s.unpaidCount });
+  heroCollected.textContent   = fmtMoney(s.collectedAmt);
+  heroRetention.textContent   = fmtMoney(s.retentionAmt);
+}
+
+function renderStats() {
+  const s = calcStats();
+  statTotal.textContent     = s.total;
+  statPaid.textContent      = s.paid;
+  statPending.textContent   = s.pending;
+  statOverdue.textContent   = s.overdue;
+  chartTotal.textContent    = fmtMoney(s.totalAmt);
+  legendPaid.textContent    = fmtMoney(s.paidAmt);
+  legendPending.textContent = fmtMoney(s.pendingAmt);
+  legendOverdue.textContent = fmtMoney(s.overdueAmt);
+}
+
+function renderChart() {
+  const s = calcStats();
+  const ctx = $('claimChart').getContext('2d');
+  const data = [s.paidAmt, s.pendingAmt, s.overdueAmt];
+  const hasData = data.some(v => v > 0);
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: [t('legend_paid'), t('legend_pending'), t('legend_overdue')],
+      datasets: [{
+        data: hasData ? data : [1],
+        backgroundColor: hasData ? ['#44de8c', '#ffc947', '#ff6b6b'] : ['rgba(255,255,255,0.08)'],
+        borderWidth: hasData ? 3 : 0,
+        borderColor: hasData ? ['#07071a', '#07071a', '#07071a'] : 'transparent',
+        hoverOffset: 8, hoverBorderWidth: 3,
+        hoverBorderColor: hasData ? ['#44de8c', '#ffc947', '#ff6b6b'] : 'transparent',
+      }],
+    },
+    options: {
+      cutout: '72%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          enabled: hasData,
+          backgroundColor: 'rgba(10,10,30,0.90)',
+          borderColor: 'rgba(255,255,255,0.12)', borderWidth: 1, padding: 10,
+          titleColor: '#f0f2ff', bodyColor: 'rgba(200,205,230,0.70)',
+          callbacks: { label: ctx => `  ${ctx.label}: ${fmtMoney(ctx.raw)}` },
+        },
+      },
+      animation: { duration: 700, easing: 'easeInOutQuart' },
+    },
+  });
+}
+
+/* ── Aging ───────────────────────────────────────────────── */
+function calcAging() {
+  const buckets = { current: 0, '30': 0, '60': 0, '90': 0 };
+  claims.filter(c => c.status !== 'paid').forEach(c => {
+    const d = daysOverdue(c);
+    const out = outstandingOf(c);
+    if (d <= 30) buckets.current += out;
+    else if (d <= 60) buckets['30'] += out;
+    else if (d <= 90) buckets['60'] += out;
+    else buckets['90'] += out;
+  });
+  return buckets;
+}
+
+function renderAging() {
+  const b = calcAging();
+  const max = Math.max(b.current, b['30'], b['60'], b['90'], 1);
+  const rows = [
+    { key: 'current', label: t('aging_current'), v: b.current },
+    { key: '30',      label: t('aging_30'),      v: b['30'] },
+    { key: '60',      label: t('aging_60'),      v: b['60'] },
+    { key: '90',      label: t('aging_90'),      v: b['90'] },
+  ];
+  agingRows.innerHTML = rows.map(r => `
+    <div class="aging-row" data-bucket="${r.key}">
+      <span class="aging-label">${r.label}</span>
+      <div class="aging-bar-track"><div class="aging-bar-fill" style="width:${(r.v / max) * 100}%"></div></div>
+      <span class="aging-amount">${fmtMoney(r.v)}</span>
+    </div>
+  `).join('');
+}
+
+/* ── Projects (auto-grouped) ─────────────────────────────── */
+function calcProjects() {
+  const map = new Map();
+  claims.forEach(c => {
+    if (!map.has(c.project)) {
+      map.set(c.project, { name: c.project, client: c.client, count: 0, total: 0, received: 0, outstanding: 0 });
+    }
+    const p = map.get(c.project);
+    p.count++;
+    p.total       += Number(c.amount);
+    p.received    += Number(c.amountPaid);
+    p.outstanding += outstandingOf(c);
+  });
+  return [...map.values()];
+}
+
+function renderTopProjects() {
+  const top = calcProjects().filter(p => p.outstanding > 0).sort((a, b) => b.outstanding - a.outstanding).slice(0, 5);
+  if (!top.length) {
+    topProjects.innerHTML = `<div class="empty-state"><p>—</p></div>`;
+    return;
+  }
+  topProjects.innerHTML = top.map((p, i) => `
+    <div class="top-project-item" data-project="${esc(p.name)}">
+      <div class="tp-rank">${i + 1}</div>
+      <div class="tp-info">
+        <div class="tp-name">${esc(p.name)}</div>
+        <div class="tp-meta">${p.count} ${t('proj_claims')} · ${esc(p.client)}</div>
+      </div>
+      <div class="tp-amount">${fmtMoney(p.outstanding)}</div>
+    </div>
+  `).join('');
+}
+
+topProjects.addEventListener('click', e => {
+  const item = e.target.closest('[data-project]');
+  if (!item) return;
+  filterProject.value = item.dataset.project;
+  showView('claims');
+  renderTable();
+});
+
+function renderProjectsGrid() {
+  const projs = calcProjects().sort((a, b) => b.outstanding - a.outstanding);
+  if (!projs.length) {
+    projectsGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><p>${t('projects_empty')}</p></div>`;
+    return;
+  }
+  projectsGrid.innerHTML = projs.map(p => {
+    const pct = p.total > 0 ? Math.min(100, Math.round((p.received / p.total) * 100)) : 0;
+    return `
+      <div class="project-card" data-project="${esc(p.name)}">
+        <div class="project-card-head">
+          <div>
+            <div class="project-card-title">${esc(p.name)}</div>
+            <div class="project-card-client">${esc(p.client)}</div>
+          </div>
+          <span class="project-claim-count">${p.count} ${t('proj_claims')}</span>
+        </div>
+        <div class="project-stats">
+          <div class="project-stat">
+            <span class="project-stat-label">${t('proj_total')}</span>
+            <span class="project-stat-value">${fmtMoney(p.total)}</span>
+          </div>
+          <div class="project-stat">
+            <span class="project-stat-label">${t('proj_received')}</span>
+            <span class="project-stat-value project-stat-value--green">${fmtMoney(p.received)}</span>
+          </div>
+          <div class="project-stat" style="grid-column:1/-1;">
+            <span class="project-stat-label">${t('proj_outstanding')}</span>
+            <span class="project-stat-value project-stat-value--red">${fmtMoney(p.outstanding)}</span>
+          </div>
+        </div>
+        <div class="project-progress">
+          <div class="project-progress-head">
+            <span>${t('proj_progress')}</span>
+            <span>${pct}%</span>
+          </div>
+          <div class="project-progress-track">
+            <div class="project-progress-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+projectsGrid.addEventListener('click', e => {
+  const card = e.target.closest('[data-project]');
+  if (!card) return;
+  filterProject.value = card.dataset.project;
+  showView('claims');
+  renderTable();
+});
+
+function updateProjectFilter() {
+  const projs = calcProjects().map(p => p.name);
+  const current = filterProject.value;
+  const allLabel = t('filter_all_proj');
+  filterProject.innerHTML = `<option value="">${allLabel}</option>` + projs.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  filterProject.value = current && projs.includes(current) ? current : '';
+  projectList.innerHTML = projs.map(p => `<option value="${esc(p)}">`).join('');
+}
+
+/* ── Recent Claims ───────────────────────────────────────── */
+function renderRecent() {
+  const recent = [...claims].sort((a, b) => new Date(b.claimDate) - new Date(a.claimDate)).slice(0, 5);
+  if (!recent.length) {
+    recentList.innerHTML = `<div class="empty-state"><p>${t('recent_empty')}</p></div>`;
+    return;
+  }
+  recentList.innerHTML = recent.map(c => `
+    <div class="recent-item" data-id="${c.id}">
+      <div class="recent-item-icon" style="background:${iconColor(c.status)};color:${iconTextColor(c.status)}">${initials(c.project)}</div>
+      <div class="recent-info">
+        <div class="recent-project">${esc(c.project)}</div>
+        <div class="recent-client">${esc(c.client)} · ${esc(c.claimNo)}</div>
+      </div>
+      <div class="recent-right">
+        <div class="recent-amount">${fmtMoney(c.amount)}</div>
+        <div class="recent-date">${fmtDate(c.claimDate)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ── Claims Table ────────────────────────────────────────── */
+function filteredClaims() {
+  const q  = searchInput.value.toLowerCase();
+  const s  = filterStatus.value;
+  const p  = filterProject.value;
+  return claims.filter(c => {
+    const matchSearch = !q || c.claimNo.toLowerCase().includes(q) || c.project.toLowerCase().includes(q) || c.client.toLowerCase().includes(q);
+    const matchStatus = !s || c.status === s;
+    const matchProj   = !p || c.project === p;
+    return matchSearch && matchStatus && matchProj;
+  }).sort((a, b) => new Date(b.claimDate) - new Date(a.claimDate));
+}
+
+function renderTable() {
+  const rows = filteredClaims();
+  if (!rows.length) {
+    tableBody.innerHTML = `
+      <tr class="empty-row"><td colspan="8">
+        <div class="empty-state">
+          <svg viewBox="0 0 48 48" fill="none"><rect x="8" y="6" width="32" height="36" rx="4" stroke="#CBD5E1" stroke-width="2"/><path d="M16 16h16M16 22h16M16 28h10" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round"/></svg>
+          <p>${t('table_empty')}</p>
+        </div>
+      </td></tr>`;
+    return;
+  }
+  tableBody.innerHTML = rows.map(c => `
+    <tr>
+      <td class="td-claim-no">${esc(c.claimNo)}</td>
+      <td>${esc(c.project)}<div style="font-size:11px;color:var(--text-3);margin-top:2px;">${esc(c.client)}</div></td>
+      <td><span class="type-pill">${typePillLabel(c.type)}</span></td>
+      <td class="td-amount">${fmtMoney(c.amount)}</td>
+      <td class="td-amount">${fmtMoney(nettOf(c))}</td>
+      <td>${fmtDate(c.dueDate)}</td>
+      <td>${statusBadge(c.status)}</td>
+      <td>
+        <div class="actions">
+          <button class="icon-btn" title="Print" data-action="print" data-id="${c.id}">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v3a2 2 0 002 2h1v2a2 2 0 002 2h6a2 2 0 002-2v-2h1a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clip-rule="evenodd"/></svg>
+          </button>
+          <button class="icon-btn" title="Edit" data-action="edit" data-id="${c.id}">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/></svg>
+          </button>
+          <button class="icon-btn icon-btn--danger" title="Delete" data-action="delete" data-id="${c.id}">
+            <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+          </button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+tableBody.addEventListener('click', e => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const { action, id } = btn.dataset;
+  if (action === 'edit')   openEditModal(id);
+  if (action === 'delete') openDeleteModal(id);
+  if (action === 'print')  printClaim(id);
+});
+
+searchInput.addEventListener('input', renderTable);
+filterStatus.addEventListener('change', renderTable);
+filterProject.addEventListener('change', renderTable);
+
+/* ── Escape HTML ─────────────────────────────────────────── */
+function esc(str) {
+  return String(str || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+
+/* ── Add/Edit Modal ──────────────────────────────────────── */
+function openAddModal() {
+  editingId = null;
+  modalTitle.textContent = t('modal_new');
+  claimForm.reset();
+  $('f-claimDate').value = new Date().toISOString().slice(0, 10);
+  $('f-retention').value = settings.retention;
+  $('f-id').value = '';
+  autoClaimNo();
+  updateNettPreview();
+  modalOverlay.classList.add('open');
+  $('f-claimNo').focus();
+}
+
+function autoClaimNo() {
+  const nums = claims.map(c => { const m = c.claimNo.match(/(\d+)$/); return m ? parseInt(m[1]) : 0; });
+  const next = (Math.max(0, ...nums) + 1).toString().padStart(3, '0');
+  $('f-claimNo').value = `CLM-${next}`;
+}
+
+function openEditModal(id) {
+  const c = claims.find(x => x.id === id);
+  if (!c) return;
+  editingId = id;
+  modalTitle.textContent = t('modal_edit');
+  $('f-id').value         = c.id;
+  $('f-claimNo').value    = c.claimNo;
+  $('f-type').value       = c.type || 'pc';
+  $('f-status').value     = c.status;
+  $('f-project').value    = c.project;
+  $('f-client').value     = c.client;
+  $('f-amount').value     = c.amount;
+  $('f-retention').value  = c.retention != null ? c.retention : settings.retention;
+  $('f-amountPaid').value = c.amountPaid || '';
+  $('f-claimDate').value  = c.claimDate || '';
+  $('f-dueDate').value    = c.dueDate || '';
+  $('f-notes').value      = c.notes || '';
+  updateNettPreview();
+  modalOverlay.classList.add('open');
+}
+
+function closeModal() { modalOverlay.classList.remove('open'); editingId = null; }
+
+function updateNettPreview() {
+  const amt = parseFloat($('f-amount').value) || 0;
+  const ret = parseFloat($('f-retention').value) || 0;
+  nettValue.textContent = fmtMoney(amt * (1 - ret / 100));
+}
+$('f-amount').addEventListener('input', updateNettPreview);
+$('f-retention').addEventListener('input', updateNettPreview);
+
+addClaimBtn.addEventListener('click', openAddModal);
+cancelBtn.addEventListener('click', closeModal);
+modalClose.addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
+
+saveBtn.addEventListener('click', () => {
+  if (!claimForm.reportValidity()) return;
+  const data = {
+    id:         editingId || uid(),
+    claimNo:    $('f-claimNo').value.trim(),
+    type:       $('f-type').value,
+    status:     $('f-status').value,
+    project:    $('f-project').value.trim(),
+    client:     $('f-client').value.trim(),
+    amount:     parseFloat($('f-amount').value) || 0,
+    retention:  $('f-retention').value === '' ? settings.retention : parseFloat($('f-retention').value),
+    amountPaid: parseFloat($('f-amountPaid').value) || 0,
+    claimDate:  $('f-claimDate').value,
+    dueDate:    $('f-dueDate').value,
+    notes:      $('f-notes').value.trim(),
+  };
+  if (editingId) { const i = claims.findIndex(c => c.id === editingId); if (i !== -1) claims[i] = data; }
+  else claims.unshift(data);
+  saveClaims();
+  renderAll();
+  closeModal();
+});
+
+/* ── Delete Modal ────────────────────────────────────────── */
+function openDeleteModal(id) { deletingId = id; deleteOverlay.classList.add('open'); }
+function closeDeleteModal()   { deleteOverlay.classList.remove('open'); deletingId = null; }
+deleteClose.addEventListener('click', closeDeleteModal);
+deleteCancelBtn.addEventListener('click', closeDeleteModal);
+deleteOverlay.addEventListener('click', e => { if (e.target === deleteOverlay) closeDeleteModal(); });
+deleteConfirmBtn.addEventListener('click', () => {
+  if (!deletingId) return;
+  claims = claims.filter(c => c.id !== deletingId);
+  saveClaims();
+  renderAll();
+  closeDeleteModal();
+});
+
+/* ── Settings Modal ──────────────────────────────────────── */
+function openSettings() {
+  $('s-name').value      = settings.name || '';
+  $('s-regno').value     = settings.regno || '';
+  $('s-address').value   = settings.address || '';
+  $('s-phone').value     = settings.phone || '';
+  $('s-email').value     = settings.email || '';
+  $('s-retention').value = settings.retention != null ? settings.retention : 5;
+  settingsOverlay.classList.add('open');
+}
+function closeSettings() { settingsOverlay.classList.remove('open'); }
+
+settingsBtn.addEventListener('click', openSettings);
+if (bottomSettingsBtn) bottomSettingsBtn.addEventListener('click', openSettings);
+settingsClose.addEventListener('click', closeSettings);
+settingsCancelBtn.addEventListener('click', closeSettings);
+settingsOverlay.addEventListener('click', e => { if (e.target === settingsOverlay) closeSettings(); });
+
+settingsSaveBtn.addEventListener('click', () => {
+  settings.name      = $('s-name').value.trim() || t('company_default');
+  settings.regno     = $('s-regno').value.trim();
+  settings.address   = $('s-address').value.trim();
+  settings.phone     = $('s-phone').value.trim();
+  settings.email     = $('s-email').value.trim();
+  settings.retention = parseFloat($('s-retention').value) || 0;
+  saveSettings();
+  applyCompanyToSidebar();
+  closeSettings();
+});
+
+function applyCompanyToSidebar() {
+  companyName.textContent    = settings.name;
+  companyInitial.textContent = (settings.name || 'M').trim().charAt(0).toUpperCase();
+}
+
+/* ── Print / PDF ─────────────────────────────────────────── */
+function printClaim(id) {
+  const c = claims.find(x => x.id === id);
+  if (!c) return;
+  const ret = c.retention != null ? c.retention : 0;
+  const retAmt = retentionAmtOf(c);
+  const nett = nettOf(c);
+  const balance = Math.max(0, nett - Number(c.amountPaid));
+  const printArea = $('printArea');
+
+  printArea.innerHTML = `
+    <div class="print-head">
+      <div>
+        <div class="print-company-name">${esc(settings.name || 'My Company')}</div>
+        <div class="print-company-meta">${esc(settings.regno ? '(Reg. ' + settings.regno + ')' : '')}
+${esc(settings.address || '')}
+${esc([settings.phone, settings.email].filter(Boolean).join(' · '))}</div>
+      </div>
+      <div>
+        <div class="print-title">${t('print_title')}</div>
+        <div class="print-claim-no">${t('print_claimno')}: ${esc(c.claimNo)}</div>
+      </div>
+    </div>
+
+    <div class="print-section">
+      <div class="print-section-label">${t('print_to')}</div>
+      <div class="print-section-value">${esc(c.client)}</div>
+    </div>
+
+    <div class="print-section">
+      <div class="print-section-label">${t('print_re')}</div>
+      <div class="print-section-value">${esc(c.project)}</div>
+    </div>
+
+    <table class="print-table">
+      <thead>
+        <tr><th>${t('print_type')}</th><th>${t('print_claimdate')}</th><th>${t('print_duedate')}</th><th>${t('print_status')}</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>${typeFullLabel(c.type)}</td><td>${fmtDate(c.claimDate)}</td><td>${fmtDate(c.dueDate)}</td><td>${t('badge_' + c.status)}</td></tr>
+      </tbody>
+    </table>
+
+    <table class="print-table">
+      <tbody>
+        <tr><td>${t('print_gross')}</td><td class="num">${fmtMoney(c.amount)}</td></tr>
+        <tr><td>${t('print_retention')} (${ret}%)</td><td class="num">- ${fmtMoney(retAmt)}</td></tr>
+        <tr class="print-total"><td>${t('print_nett')}</td><td class="num">${fmtMoney(nett)}</td></tr>
+        <tr><td>${t('print_paid')}</td><td class="num">- ${fmtMoney(c.amountPaid)}</td></tr>
+        <tr class="print-balance"><td>${t('print_balance')}</td><td class="num">${fmtMoney(balance)}</td></tr>
+      </tbody>
+    </table>
+
+    ${c.notes ? `<div class="print-section"><div class="print-section-label">Notes</div><div class="print-section-value" style="font-weight:400;">${esc(c.notes)}</div></div>` : ''}
+
+    <div class="print-sign-row">
+      <div class="print-sign">${t('print_signature')}</div>
+      <div class="print-sign">${t('print_date')}</div>
+    </div>
+
+    <div class="print-footer">${t('print_footer')}</div>
+  `;
+  window.print();
+}
+
+/* ── Render All ──────────────────────────────────────────── */
+function renderAll() {
+  renderHero();
+  renderStats();
+  renderChart();
+  renderAging();
+  renderTopProjects();
+  renderRecent();
+  updateProjectFilter();
+  renderTable();
+  renderProjectsGrid();
+}
+
+/* ── Init ────────────────────────────────────────────────── */
+applyTranslations();
+applyCompanyToSidebar();
+renderAll();
