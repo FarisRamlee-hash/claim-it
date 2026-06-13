@@ -96,6 +96,27 @@ async function sbFetchSettings(userId) {
   };
 }
 
+/* ── Admin queries ───────────────────────────────────────── */
+async function sbIsAdmin(userId) {
+  const { data, error } = await sb.from('profiles').select('is_admin').eq('user_id', userId).maybeSingle();
+  if (error) { console.error(error); return false; }
+  return !!(data && data.is_admin);
+}
+
+async function sbFetchAllProfiles() {
+  // Admin RLS allows reading all profiles; non-admin sees only own
+  const { data, error } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
+  if (error) { console.error(error); return []; }
+  return data;
+}
+
+async function sbFetchAllClaims() {
+  // Admin sees all; non-admin still gets RLS-filtered to own
+  const { data, error } = await sb.from('claims').select('*').order('claim_date', { ascending: false });
+  if (error) { console.error(error); return []; }
+  return data; // raw rows including user_id
+}
+
 async function sbSaveSettings(s, userId) {
   const row = {
     user_id:      userId,

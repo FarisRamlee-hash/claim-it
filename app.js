@@ -37,6 +37,8 @@ const navItems       = document.querySelectorAll('.nav-item');
 const viewDash       = $('view-dashboard');
 const viewClaims     = $('view-claims');
 const viewProjects   = $('view-projects');
+const viewAdmin      = $('view-admin');
+const navAdmin       = $('navAdmin');
 const pageTitle      = $('pageTitle');
 
 const heroOutstanding = $('heroOutstanding');
@@ -122,9 +124,12 @@ function showView(name) {
   viewDash.classList.toggle('active', name === 'dashboard');
   viewClaims.classList.toggle('active', name === 'claims');
   viewProjects.classList.toggle('active', name === 'projects');
-  pageTitle.textContent = t(name === 'dashboard' ? 'page_dashboard' : name === 'projects' ? 'page_projects' : 'page_claims');
+  viewAdmin.classList.toggle('active', name === 'admin');
+  const titles = { dashboard: 'page_dashboard', projects: 'page_projects', claims: 'page_claims', admin: 'Admin' };
+  pageTitle.textContent = name === 'admin' ? 'Admin Overview' : t(titles[name] || 'page_dashboard');
   navItems.forEach(n => n.classList.toggle('active', n.dataset.view === name));
   bottomNavItems.forEach(n => n.classList.toggle('active', n.dataset.view === name));
+  if (name === 'admin') renderAdmin();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -772,6 +777,10 @@ async function onSignedIn(user) {
   currentUser = user;
   authOverlay.classList.remove('open');
   companyEmail.textContent = user.email;
+  // Check admin status
+  const isAdmin = await sbIsAdmin(user.id);
+  currentUser.isAdmin = isAdmin;
+  if (isAdmin) navAdmin.style.display = 'flex';
   // Load cloud settings + claims
   const cloudSettings = await sbFetchSettings(user.id);
   if (cloudSettings) {
@@ -784,6 +793,81 @@ async function onSignedIn(user) {
   claims = await sbFetchClaims();
   applyCompanyToSidebar();
   renderAll();
+}
+
+/* ── Admin view ──────────────────────────────────────────── */
+async function renderAdmin() {
+  if (!currentUser || !currentUser.isAdmin) return;
+
+  const [profiles, allClaims] = await Promise.all([
+    sbFetchAllProfiles(),
+    sbFetchAllClaims(),
+  ]);
+
+  // Aggregate per user
+  const byUser = new Map();
+  profiles.forEach(p => byUser.set(p.user_id, { ...p, count: 0, total: 0, outstanding: 0 }));
+  allClaims.forEach(c => {
+    const u = byUser.get(c.user_id);
+    if (!u) return;
+    u.count++;
+    u.total += Number(c.amount);
+    if (c.status !== 'paid') {
+      const retention = c.retention != null ? Number(c.retention) : 0;
+      const nett = Number(c.amount) * (1 - retention / 100);
+      u.outstanding += Math.max(0, nett - Number(c.amount_paid));
+    }
+  });
+
+  const totals = {
+    users: profiles.length,
+    claims: allClaims.length,
+    total: allClaims.reduce((a, c) => a + Number(c.amount), 0),
+    outstanding: [...byUser.values()].reduce((a, u) => a + u.outstanding, 0),
+  };
+
+  $('adminUsers').textContent       = totals.users;
+  $('adminClaims').textContent      = totals.claims;
+  $('adminTotal').textContent       = fmtMoney(totals.total);
+  $('adminOutstanding').textContent = fmtMoney(totals.outstanding);
+
+  // Users table
+  const usersBody = $('adminUsersBody');
+  if (!profiles.length) {
+    usersBody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><p>No users yet.</p></div></td></tr>`;
+  } else {
+    usersBody.innerHTML = [...byUser.values()].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(u => `
+      <tr>
+        <td><strong>${esc(u.email)}</strong></td>
+        <td>${fmtDate(u.created_at ? u.created_at.slice(0, 10) : '')}</td>
+        <td>${u.count}</td>
+        <td class="td-amount">${fmtMoney(u.total)}</td>
+        <td class="td-amount" style="color:${u.outstanding > 0 ? 'var(--red)' : 'var(--text-3)'};">${fmtMoney(u.outstanding)}</td>
+        <td><span class="role-badge role-badge--${u.is_admin ? 'admin' : 'user'}">${u.is_admin ? 'Admin' : 'User'}</span></td>
+      </tr>
+    `).join('');
+  }
+
+  // All claims table
+  const claimsBody = $('adminClaimsBody');
+  if (!allClaims.length) {
+    claimsBody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><p>No claims yet.</p></div></td></tr>`;
+  } else {
+    claimsBody.innerHTML = allClaims.slice(0, 100).map(c => {
+      const owner = byUser.get(c.user_id);
+      return `
+        <tr>
+          <td>${esc(owner ? owner.email : '—')}</td>
+          <td class="td-claim-no">${esc(c.claim_no)}</td>
+          <td>${esc(c.project)}</td>
+          <td>${esc(c.client)}</td>
+          <td class="td-amount">${fmtMoney(c.amount)}</td>
+          <td>${statusBadge(c.status)}</td>
+          <td>${fmtDate(c.claim_date)}</td>
+        </tr>
+      `;
+    }).join('');
+  }
 }
 
 /* ── Init ────────────────────────────────────────────────── */
