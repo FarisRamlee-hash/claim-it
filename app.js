@@ -709,6 +709,15 @@ const authSwitchText = $('authSwitchText');
 const authSwitchLink = $('authSwitchLink');
 const signOutBtn     = $('signOutBtn');
 const companyEmail   = $('companyEmail');
+const passwordToggle = $('passwordToggle');
+
+passwordToggle.addEventListener('click', () => {
+  const isPassword = authPassword.type === 'password';
+  authPassword.type = isPassword ? 'text' : 'password';
+  passwordToggle.querySelector('.eye-open').style.display   = isPassword ? 'none' : '';
+  passwordToggle.querySelector('.eye-closed').style.display = isPassword ? '' : 'none';
+  passwordToggle.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+});
 
 let authMode = 'signin'; // or 'signup'
 

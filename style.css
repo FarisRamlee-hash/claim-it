@@ -1193,6 +1193,27 @@ body { display: flex; position: relative; }
   display: block;
 }
 
+/* Password reveal toggle */
+.password-wrap { position: relative; display: flex; align-items: center; }
+.password-wrap .input { padding-right: 42px; }
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px; height: 32px;
+  border: none;
+  background: transparent;
+  border-radius: var(--r-xs);
+  color: var(--text-3);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background var(--t), color var(--t);
+}
+.password-toggle svg { width: 16px; height: 16px; }
+.password-toggle:hover { background: var(--bg-surface-hover); color: var(--text-1); }
+.password-toggle:focus { outline: none; }
+
 @media (max-width: 720px) {
   .admin-hero-stats { grid-template-columns: 1fr 1fr; gap: 16px; }
   .admin-stat-value { font-size: 22px; }
