@@ -533,7 +533,7 @@ async function openEditModal(id) {
   $('f-notes').value      = c.notes || '';
   updateNettPreview();
   pendingFiles = [];
-  existingAttachments = await sbListAttachments(c.id);
+  existingAttachments = isDemo ? [] : await sbListAttachments(c.id);
   renderAttachments();
   modalOverlay.classList.add('open');
 }
@@ -603,6 +603,11 @@ function renderAttachments() {
 }
 
 fileInput.addEventListener('change', e => {
+  if (isDemo) {
+    e.target.value = '';
+    blockIfDemo('upload attachments');
+    return;
+  }
   const files = Array.from(e.target.files || []);
   files.forEach(f => {
     if (f.size > MAX_FILE_BYTES) { alert(`${f.name} is larger than 25 MB`); return; }
@@ -641,6 +646,7 @@ modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) clo
 
 saveBtn.addEventListener('click', async () => {
   if (!claimForm.reportValidity()) return;
+  if (blockIfDemo('save your claims to cloud')) { closeModal(); return; }
   const data = {
     id:         editingId || null,
     claimNo:    $('f-claimNo').value.trim(),
@@ -691,6 +697,7 @@ deleteCancelBtn.addEventListener('click', closeDeleteModal);
 deleteOverlay.addEventListener('click', e => { if (e.target === deleteOverlay) closeDeleteModal(); });
 deleteConfirmBtn.addEventListener('click', async () => {
   if (!deletingId) return;
+  if (blockIfDemo('delete claims')) { closeDeleteModal(); return; }
   const id = deletingId;
   claims = claims.filter(c => c.id !== id);
   renderAll();
@@ -717,6 +724,7 @@ settingsCancelBtn.addEventListener('click', closeSettings);
 settingsOverlay.addEventListener('click', e => { if (e.target === settingsOverlay) closeSettings(); });
 
 settingsSaveBtn.addEventListener('click', () => {
+  if (blockIfDemo('save your company settings')) { closeSettings(); return; }
   settings.name      = $('s-name').value.trim() || t('company_default');
   settings.regno     = $('s-regno').value.trim();
   settings.address   = $('s-address').value.trim();
@@ -792,6 +800,7 @@ payOverlay.addEventListener('click', e => { if (e.target === payOverlay) closePa
 
 payConfirmBtn.addEventListener('click', async () => {
   if (!payingClaim) return;
+  if (blockIfDemo('record payments')) { closePayModal(); return; }
   const amt = parseFloat(payAmount.value) || 0;
   if (amt <= 0) { alert('Enter a payment amount greater than 0'); return; }
 
@@ -982,6 +991,7 @@ authForm.addEventListener('submit', async e => {
 });
 
 signOutBtn.addEventListener('click', async () => {
+  if (isDemo) { location.href = location.pathname; return; }
   await sbSignOut();
   location.reload();
 });
@@ -1083,11 +1093,72 @@ async function renderAdmin() {
   }
 }
 
+/* ── Demo mode ───────────────────────────────────────────── */
+let isDemo = false;
+const authDemoBtn   = $('authDemoBtn');
+const demoBanner    = $('demoBanner');
+const demoSignupBtn = $('demoSignupBtn');
+
+function demoSeedClaims() {
+  const today = new Date();
+  const fmt = d => d.toISOString().slice(0, 10);
+  const ago = n => { const d = new Date(today); d.setDate(d.getDate() - n); return fmt(d); };
+  const fwd = n => { const d = new Date(today); d.setDate(d.getDate() + n); return fmt(d); };
+  return [
+    { id: 'd1', claimNo: 'CLM-001', type: 'pc',  project: 'KLCC Tower Renovation', client: 'ABC Construction Sdn Bhd', amount: 85000,  retention: 5, amountPaid: 85000, claimDate: ago(45), dueDate: ago(15), status: 'paid',    notes: 'Progress claim for substructure works.' },
+    { id: 'd2', claimNo: 'CLM-002', type: 'pc',  project: 'Subang Highway Bypass', client: 'Mega Infra Berhad',        amount: 120000, retention: 5, amountPaid: 0,     claimDate: ago(20), dueDate: fwd(10), status: 'pending', notes: '' },
+    { id: 'd3', claimNo: 'CLM-003', type: 'pc',  project: 'Putrajaya Office Park', client: 'GHL Builders Sdn Bhd',     amount: 47500,  retention: 5, amountPaid: 0,     claimDate: ago(95), dueDate: ago(65), status: 'overdue', notes: 'Awaiting certification from QS.' },
+    { id: 'd4', claimNo: 'CLM-004', type: 'pc',  project: 'KLCC Tower Renovation', client: 'ABC Construction Sdn Bhd', amount: 92000,  retention: 5, amountPaid: 92000, claimDate: ago(10), dueDate: fwd(20), status: 'paid',    notes: '' },
+    { id: 'd5', claimNo: 'CLM-005', type: 'pc',  project: 'Penang Bridge Link',     client: 'THL Engineering Bhd',     amount: 63000,  retention: 5, amountPaid: 30000, claimDate: ago(5),  dueDate: fwd(25), status: 'pending', notes: 'Partial payment received on 3rd June.' },
+    { id: 'd6', claimNo: 'CLM-006', type: 'vo',  project: 'Subang Highway Bypass', client: 'Mega Infra Berhad',        amount: 25000,  retention: 0, amountPaid: 0,     claimDate: ago(50), dueDate: ago(20), status: 'overdue', notes: 'VO-1 — additional retaining wall.' },
+  ];
+}
+
+function enterDemoMode() {
+  isDemo = true;
+  currentUser = { id: 'demo-user', email: 'demo@claimit.my', isAdmin: false };
+  claims = demoSeedClaims();
+  settings = { name: 'Demo Contractor Sdn Bhd', regno: '', address: '', phone: '', email: '', retention: 5 };
+  authOverlay.classList.remove('open');
+  demoBanner.classList.add('open');
+  document.body.classList.add('demo-active');
+  companyEmail.textContent = '🎬 demo mode';
+  applyCompanyToSidebar();
+  renderAll();
+}
+
+function exitDemoToSignup() {
+  isDemo = false;
+  demoBanner.classList.remove('open');
+  document.body.classList.remove('demo-active');
+  authOverlay.classList.add('open');
+  setAuthMode('signup');
+  $('authEmail').focus();
+}
+
+if (authDemoBtn)   authDemoBtn.addEventListener('click', enterDemoMode);
+if (demoSignupBtn) demoSignupBtn.addEventListener('click', exitDemoToSignup);
+
+// Intercept all CRUD writes when in demo mode → prompt signup instead of persisting
+function blockIfDemo(action) {
+  if (!isDemo) return false;
+  const ok = confirm(`Sign up to ${action}.\n\nYou'll keep all the claims you've already entered.\nIt's free and takes 10 seconds.`);
+  if (ok) exitDemoToSignup();
+  return true;
+}
+
 /* ── Init ────────────────────────────────────────────────── */
 applyTranslations();
 applyCompanyToSidebar();
 
 (async () => {
+  // Auto-enter demo mode if URL has ?demo=1
+  const url = new URL(location.href);
+  if (url.searchParams.get('demo') === '1') {
+    enterDemoMode();
+    return;
+  }
+
   // Check existing session
   const { data: { session } } = await sb.auth.getSession();
   if (session && session.user) {

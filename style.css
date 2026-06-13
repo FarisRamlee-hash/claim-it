@@ -1337,6 +1337,88 @@ body { display: flex; position: relative; }
   display: block;
 }
 
+/* Auth: demo divider + button */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  margin: 18px 0 12px;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.auth-divider::before, .auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--glass-border);
+}
+.auth-demo {
+  width: 100%;
+  justify-content: center;
+  padding: 11px;
+}
+.auth-demo-hint {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 8px;
+}
+
+/* Demo banner */
+.demo-banner {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 25;
+  background: linear-gradient(135deg, rgba(255,201,71,0.18), rgba(255,107,107,0.12));
+  border-bottom: 1px solid rgba(255,201,71,0.30);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  padding: 9px 16px;
+}
+.demo-banner.open { display: block; }
+.demo-banner-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--text-1);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.demo-banner svg { color: var(--amber); flex-shrink: 0; }
+.demo-banner strong { font-weight: 700; }
+.demo-cta {
+  background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+  color: #fff;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity var(--t), box-shadow var(--t);
+  white-space: nowrap;
+  box-shadow: 0 2px 12px var(--accent-glow);
+}
+.demo-cta:hover { opacity: 0.88; }
+
+/* When demo banner is visible, push main content down */
+body.demo-active .main { padding-top: 38px; }
+body.demo-active .topbar { top: 38px; }
+body.demo-active .sidebar { top: 38px; }
+
+@media (max-width: 720px) {
+  .demo-banner-content { font-size: 11.5px; gap: 8px; flex-wrap: wrap; justify-content: center; text-align: center; }
+  .demo-cta { padding: 5px 12px; }
+  body.demo-active .main { padding-top: 60px; }
+}
+
 /* Password reveal toggle */
 .password-wrap { position: relative; display: flex; align-items: center; }
 .password-wrap .input { padding-right: 42px; }
