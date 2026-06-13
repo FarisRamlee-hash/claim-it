@@ -1,0 +1,113 @@
+/* ── Supabase Client ──────────────────────────────────────── */
+const SUPABASE_URL = 'https://twjqmekmojtncntvvxpj.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_AHG0lXWfZEgKpbCQMooO6g_PKpNNBlE';
+
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+});
+
+/* ── Auth helpers ────────────────────────────────────────── */
+async function sbGetUser() {
+  const { data } = await sb.auth.getUser();
+  return data.user;
+}
+
+async function sbSignUp(email, password) {
+  return sb.auth.signUp({ email, password });
+}
+
+async function sbSignIn(email, password) {
+  return sb.auth.signInWithPassword({ email, password });
+}
+
+async function sbSignOut() {
+  return sb.auth.signOut();
+}
+
+/* ── Claims CRUD ─────────────────────────────────────────── */
+async function sbFetchClaims() {
+  const { data, error } = await sb.from('claims').select('*').order('claim_date', { ascending: false });
+  if (error) { console.error(error); return []; }
+  return data.map(rowToClaim);
+}
+
+function rowToClaim(r) {
+  return {
+    id:         r.id,
+    claimNo:    r.claim_no,
+    type:       r.type,
+    project:    r.project,
+    client:     r.client,
+    amount:     Number(r.amount),
+    retention:  r.retention != null ? Number(r.retention) : null,
+    amountPaid: Number(r.amount_paid),
+    claimDate:  r.claim_date,
+    dueDate:    r.due_date,
+    status:     r.status,
+    notes:      r.notes || '',
+  };
+}
+
+function claimToRow(c, userId) {
+  return {
+    id:          c.id,
+    user_id:     userId,
+    claim_no:    c.claimNo,
+    type:        c.type,
+    project:     c.project,
+    client:      c.client,
+    amount:      c.amount,
+    retention:   c.retention,
+    amount_paid: c.amountPaid,
+    claim_date:  c.claimDate,
+    due_date:    c.dueDate || null,
+    status:      c.status,
+    notes:       c.notes,
+  };
+}
+
+async function sbUpsertClaim(claim, userId) {
+  const row = claimToRow(claim, userId);
+  // Don't send `id` for new claims (let Postgres generate UUID)
+  if (!row.id || row.id.length < 30) delete row.id;
+  const { data, error } = await sb.from('claims').upsert(row).select().single();
+  if (error) { console.error(error); throw error; }
+  return rowToClaim(data);
+}
+
+async function sbDeleteClaim(id) {
+  const { error } = await sb.from('claims').delete().eq('id', id);
+  if (error) console.error(error);
+}
+
+/* ── Settings ────────────────────────────────────────────── */
+async function sbFetchSettings(userId) {
+  const { data, error } = await sb.from('user_settings').select('*').eq('user_id', userId).maybeSingle();
+  if (error) { console.error(error); return null; }
+  if (!data) return null;
+  return {
+    name:      data.company_name || 'My Company',
+    regno:     data.reg_no || '',
+    address:   data.address || '',
+    phone:     data.phone || '',
+    email:     data.email || '',
+    retention: data.retention != null ? Number(data.retention) : 5,
+    lang:      data.lang || 'en',
+  };
+}
+
+async function sbSaveSettings(s, userId) {
+  const row = {
+    user_id:      userId,
+    company_name: s.name,
+    reg_no:       s.regno,
+    address:      s.address,
+    phone:        s.phone,
+    email:        s.email,
+    retention:    s.retention,
+    lang:         s.lang || currentLang || 'en',
+    updated_at:   new Date().toISOString(),
+  };
+  const { error } = await sb.from('user_settings').upsert(row);
+  if (error) console.error(error);
+}

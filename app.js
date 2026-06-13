@@ -1,19 +1,12 @@
 /* ── State ───────────────────────────────────────────────── */
-const STORAGE_KEY  = 'claimit_claims';
-const SETTINGS_KEY = 'claimit_settings';
-
-let claims    = loadClaims();
-let settings  = loadSettings();
+let claims    = [];
+let settings  = { name: 'My Company', regno: '', address: '', phone: '', email: '', retention: 5 };
+let currentUser = null;
 let editingId = null;
 let deletingId = null;
 let chart = null;
 
-function loadClaims() {
-  try {
-    const v = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(v) ? v.map(normalizeClaim) : seedData();
-  } catch { return seedData(); }
-}
+function loadClaims() { return []; /* loaded async from Supabase after login */ }
 function normalizeClaim(c) {
   return {
     id: c.id,
@@ -30,36 +23,10 @@ function normalizeClaim(c) {
     notes:      c.notes || '',
   };
 }
-function saveClaims() { localStorage.setItem(STORAGE_KEY, JSON.stringify(claims)); }
+function saveClaims() { /* no-op — claims persist directly via sbUpsertClaim */ }
+function saveSettings() { if (currentUser) sbSaveSettings(settings, currentUser.id); }
 
-function loadSettings() {
-  try {
-    return Object.assign({
-      name: 'My Company',
-      regno: '',
-      address: '',
-      phone: '',
-      email: '',
-      retention: 5,
-    }, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {});
-  } catch { return { name: 'My Company', regno: '', address: '', phone: '', email: '', retention: 5 }; }
-}
-function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
-
-function seedData() {
-  const today = new Date();
-  const fmt = d => d.toISOString().slice(0, 10);
-  const ago = n => { const d = new Date(today); d.setDate(d.getDate() - n); return fmt(d); };
-  const fwd = n => { const d = new Date(today); d.setDate(d.getDate() + n); return fmt(d); };
-  return [
-    { id: uid(), claimNo: 'CLM-001', type: 'pc',  project: 'KLCC Tower Renovation', client: 'ABC Construction Sdn Bhd', amount: 85000,  retention: 5, amountPaid: 85000, claimDate: ago(45), dueDate: ago(15), status: 'paid',    notes: 'Progress claim for substructure works.' },
-    { id: uid(), claimNo: 'CLM-002', type: 'pc',  project: 'Subang Highway Bypass', client: 'Mega Infra Berhad',        amount: 120000, retention: 5, amountPaid: 0,     claimDate: ago(20), dueDate: fwd(10), status: 'pending', notes: '' },
-    { id: uid(), claimNo: 'CLM-003', type: 'pc',  project: 'Putrajaya Office Park', client: 'GHL Builders Sdn Bhd',     amount: 47500,  retention: 5, amountPaid: 0,     claimDate: ago(95), dueDate: ago(65), status: 'overdue', notes: 'Awaiting certification from QS.' },
-    { id: uid(), claimNo: 'CLM-004', type: 'pc',  project: 'KLCC Tower Renovation', client: 'ABC Construction Sdn Bhd', amount: 92000,  retention: 5, amountPaid: 92000, claimDate: ago(10), dueDate: fwd(20), status: 'paid',    notes: '' },
-    { id: uid(), claimNo: 'CLM-005', type: 'pc',  project: 'Penang Bridge Link',     client: 'THL Engineering Bhd',     amount: 63000,  retention: 5, amountPaid: 30000, claimDate: ago(5),  dueDate: fwd(25), status: 'pending', notes: 'Partial payment received on 3rd June.' },
-    { id: uid(), claimNo: 'CLM-006', type: 'vo',  project: 'Subang Highway Bypass', client: 'Mega Infra Berhad',        amount: 25000,  retention: 0, amountPaid: 0,     claimDate: ago(50), dueDate: ago(20), status: 'overdue', notes: 'VO-1 — additional retaining wall.' },
-  ];
-}
+function seedData() { return []; /* deprecated — cloud users start with empty state */ }
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
@@ -566,10 +533,10 @@ cancelBtn.addEventListener('click', closeModal);
 modalClose.addEventListener('click', closeModal);
 modalOverlay.addEventListener('click', e => { if (e.target === modalOverlay) closeModal(); });
 
-saveBtn.addEventListener('click', () => {
+saveBtn.addEventListener('click', async () => {
   if (!claimForm.reportValidity()) return;
   const data = {
-    id:         editingId || uid(),
+    id:         editingId || null,
     claimNo:    $('f-claimNo').value.trim(),
     type:       $('f-type').value,
     status:     $('f-status').value,
@@ -582,11 +549,18 @@ saveBtn.addEventListener('click', () => {
     dueDate:    $('f-dueDate').value,
     notes:      $('f-notes').value.trim(),
   };
-  if (editingId) { const i = claims.findIndex(c => c.id === editingId); if (i !== -1) claims[i] = data; }
-  else claims.unshift(data);
-  saveClaims();
-  renderAll();
-  closeModal();
+  saveBtn.disabled = true;
+  try {
+    const saved = await sbUpsertClaim(data, currentUser.id);
+    if (editingId) { const i = claims.findIndex(c => c.id === editingId); if (i !== -1) claims[i] = saved; }
+    else claims.unshift(saved);
+    renderAll();
+    closeModal();
+  } catch (e) {
+    alert('Save failed: ' + e.message);
+  } finally {
+    saveBtn.disabled = false;
+  }
 });
 
 /* ── Delete Modal ────────────────────────────────────────── */
@@ -595,12 +569,13 @@ function closeDeleteModal()   { deleteOverlay.classList.remove('open'); deleting
 deleteClose.addEventListener('click', closeDeleteModal);
 deleteCancelBtn.addEventListener('click', closeDeleteModal);
 deleteOverlay.addEventListener('click', e => { if (e.target === deleteOverlay) closeDeleteModal(); });
-deleteConfirmBtn.addEventListener('click', () => {
+deleteConfirmBtn.addEventListener('click', async () => {
   if (!deletingId) return;
-  claims = claims.filter(c => c.id !== deletingId);
-  saveClaims();
+  const id = deletingId;
+  claims = claims.filter(c => c.id !== id);
   renderAll();
   closeDeleteModal();
+  await sbDeleteClaim(id);
 });
 
 /* ── Settings Modal ──────────────────────────────────────── */
@@ -716,7 +691,113 @@ function renderAll() {
   renderProjectsGrid();
 }
 
+/* ── Auth UI ─────────────────────────────────────────────── */
+const authOverlay    = $('authOverlay');
+const authForm       = $('authForm');
+const authEmail      = $('authEmail');
+const authPassword   = $('authPassword');
+const authError      = $('authError');
+const authSubmit     = $('authSubmit');
+const authTitle      = $('authTitle');
+const authSub        = $('authSub');
+const authSwitchText = $('authSwitchText');
+const authSwitchLink = $('authSwitchLink');
+const signOutBtn     = $('signOutBtn');
+const companyEmail   = $('companyEmail');
+
+let authMode = 'signin'; // or 'signup'
+
+function setAuthMode(mode) {
+  authMode = mode;
+  if (mode === 'signin') {
+    authTitle.textContent = 'Welcome back';
+    authSub.textContent   = 'Sign in to continue tracking your claims';
+    authSubmit.textContent = 'Sign In';
+    authSwitchText.textContent = "Don't have an account?";
+    authSwitchLink.textContent = 'Sign up';
+    authPassword.setAttribute('autocomplete', 'current-password');
+  } else {
+    authTitle.textContent = 'Create your account';
+    authSub.textContent   = 'Start tracking claims in seconds';
+    authSubmit.textContent = 'Sign Up';
+    authSwitchText.textContent = 'Already have an account?';
+    authSwitchLink.textContent = 'Sign in';
+    authPassword.setAttribute('autocomplete', 'new-password');
+  }
+  authError.textContent = '';
+}
+
+authSwitchLink.addEventListener('click', e => {
+  e.preventDefault();
+  setAuthMode(authMode === 'signin' ? 'signup' : 'signin');
+});
+
+authForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  authError.textContent = '';
+  authSubmit.disabled = true;
+  const original = authSubmit.textContent;
+  authSubmit.textContent = authMode === 'signin' ? 'Signing in…' : 'Creating account…';
+  try {
+    const email = authEmail.value.trim();
+    const pw = authPassword.value;
+    const { data, error } = authMode === 'signin'
+      ? await sbSignIn(email, pw)
+      : await sbSignUp(email, pw);
+    if (error) throw error;
+    // Signup may need email confirmation depending on project settings.
+    if (authMode === 'signup' && !data.session) {
+      authError.style.color = '#44de8c';
+      authError.textContent = 'Account created. Check your email to confirm, then sign in.';
+      setAuthMode('signin');
+      authSubmit.disabled = false;
+      authSubmit.textContent = original;
+      return;
+    }
+    await onSignedIn(data.user || data.session.user);
+  } catch (err) {
+    authError.style.color = '';
+    authError.textContent = err.message || 'Authentication failed';
+    authSubmit.disabled = false;
+    authSubmit.textContent = original;
+  }
+});
+
+signOutBtn.addEventListener('click', async () => {
+  await sbSignOut();
+  location.reload();
+});
+
+async function onSignedIn(user) {
+  currentUser = user;
+  authOverlay.classList.remove('open');
+  companyEmail.textContent = user.email;
+  // Load cloud settings + claims
+  const cloudSettings = await sbFetchSettings(user.id);
+  if (cloudSettings) {
+    settings = Object.assign(settings, cloudSettings);
+    if (cloudSettings.lang && cloudSettings.lang !== currentLang) {
+      setLang(cloudSettings.lang);
+      applyTranslations();
+    }
+  }
+  claims = await sbFetchClaims();
+  applyCompanyToSidebar();
+  renderAll();
+}
+
 /* ── Init ────────────────────────────────────────────────── */
 applyTranslations();
 applyCompanyToSidebar();
-renderAll();
+
+(async () => {
+  // Check existing session
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && session.user) {
+    await onSignedIn(session.user);
+  } else {
+    authOverlay.classList.add('open');
+    setAuthMode('signin');
+  }
+})();
+
