@@ -75,6 +75,11 @@ const cancelBtn     = $('cancelBtn');
 const modalClose    = $('modalClose');
 const saveBtn       = $('saveBtn');
 const nettValue     = $('nettValue');
+const fileInput     = $('f-files');
+const attachListEl  = $('attachList');
+
+let pendingFiles      = [];      // staged uploads (new claim, no id yet)
+let existingAttachments = [];    // already-uploaded for editing claim
 
 const deleteOverlay    = $('deleteOverlay');
 const deleteClose      = $('deleteClose');
@@ -492,6 +497,9 @@ function openAddModal() {
   $('f-id').value = '';
   autoClaimNo();
   updateNettPreview();
+  pendingFiles = [];
+  existingAttachments = [];
+  renderAttachments();
   modalOverlay.classList.add('open');
   $('f-claimNo').focus();
 }
@@ -502,7 +510,7 @@ function autoClaimNo() {
   $('f-claimNo').value = `CLM-${next}`;
 }
 
-function openEditModal(id) {
+async function openEditModal(id) {
   const c = claims.find(x => x.id === id);
   if (!c) return;
   editingId = id;
@@ -520,6 +528,9 @@ function openEditModal(id) {
   $('f-dueDate').value    = c.dueDate || '';
   $('f-notes').value      = c.notes || '';
   updateNettPreview();
+  pendingFiles = [];
+  existingAttachments = await sbListAttachments(c.id);
+  renderAttachments();
   modalOverlay.classList.add('open');
 }
 
@@ -532,6 +543,92 @@ function updateNettPreview() {
 }
 $('f-amount').addEventListener('input', updateNettPreview);
 $('f-retention').addEventListener('input', updateNettPreview);
+
+/* ── Attachments ─────────────────────────────────────────── */
+const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
+
+function fileIconKind(mime, name) {
+  const m = (mime || '').toLowerCase();
+  const n = (name || '').toLowerCase();
+  if (m.includes('pdf') || n.endsWith('.pdf')) return 'pdf';
+  if (m.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/.test(n)) return 'img';
+  if (/\.xlsx?|\.csv/.test(n) || m.includes('sheet')) return 'xls';
+  return 'doc';
+}
+function fileIconSvg() {
+  return `<svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4z" clip-rule="evenodd"/></svg>`;
+}
+function fmtBytes(n) {
+  if (!n && n !== 0) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(0) + ' KB';
+  return (n/1024/1024).toFixed(1) + ' MB';
+}
+
+function renderAttachments() {
+  const rows = [];
+  existingAttachments.forEach(a => {
+    rows.push(`
+      <div class="attach-item" data-existing-id="${a.id}">
+        <div class="attach-icon attach-icon--${fileIconKind(a.mime_type, a.file_name)}">${fileIconSvg()}</div>
+        <div class="attach-info">
+          <span class="attach-name" data-path="${esc(a.file_path)}">${esc(a.file_name)}</span>
+          <span class="attach-size">${fmtBytes(a.file_size)}</span>
+        </div>
+        <button type="button" class="attach-remove" data-remove-id="${a.id}" title="Remove">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+        </button>
+      </div>
+    `);
+  });
+  pendingFiles.forEach((f, i) => {
+    rows.push(`
+      <div class="attach-item" data-pending-idx="${i}">
+        <div class="attach-icon attach-icon--${fileIconKind(f.type, f.name)}">${fileIconSvg()}</div>
+        <div class="attach-info">
+          <span class="attach-name">${esc(f.name)}</span>
+          <span class="attach-size">${fmtBytes(f.size)} · pending</span>
+        </div>
+        <button type="button" class="attach-remove" data-pending-remove="${i}" title="Remove">
+          <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+        </button>
+      </div>
+    `);
+  });
+  attachListEl.innerHTML = rows.join('');
+}
+
+fileInput.addEventListener('change', e => {
+  const files = Array.from(e.target.files || []);
+  files.forEach(f => {
+    if (f.size > MAX_FILE_BYTES) { alert(`${f.name} is larger than 25 MB`); return; }
+    pendingFiles.push(f);
+  });
+  e.target.value = '';
+  renderAttachments();
+});
+
+attachListEl.addEventListener('click', async e => {
+  const removeExisting = e.target.closest('[data-remove-id]');
+  const removePending  = e.target.closest('[data-pending-remove]');
+  const openLink       = e.target.closest('[data-path]');
+  if (removeExisting) {
+    const id = removeExisting.dataset.removeId;
+    const att = existingAttachments.find(a => a.id === id);
+    if (!att) return;
+    if (!confirm(`Delete ${att.file_name}?`)) return;
+    await sbDeleteAttachment(att);
+    existingAttachments = existingAttachments.filter(a => a.id !== id);
+    renderAttachments();
+  } else if (removePending) {
+    const idx = +removePending.dataset.pendingRemove;
+    pendingFiles.splice(idx, 1);
+    renderAttachments();
+  } else if (openLink) {
+    const url = await sbGetSignedUrl(openLink.dataset.path);
+    if (url) window.open(url, '_blank', 'noopener');
+  }
+});
 
 addClaimBtn.addEventListener('click', openAddModal);
 cancelBtn.addEventListener('click', closeModal);
@@ -555,16 +652,30 @@ saveBtn.addEventListener('click', async () => {
     notes:      $('f-notes').value.trim(),
   };
   saveBtn.disabled = true;
+  const origLabel = saveBtn.textContent;
   try {
     const saved = await sbUpsertClaim(data, currentUser.id);
     if (editingId) { const i = claims.findIndex(c => c.id === editingId); if (i !== -1) claims[i] = saved; }
     else claims.unshift(saved);
+
+    // Upload pending attachments
+    if (pendingFiles.length) {
+      saveBtn.textContent = `Uploading 0/${pendingFiles.length}…`;
+      for (let i = 0; i < pendingFiles.length; i++) {
+        saveBtn.textContent = `Uploading ${i + 1}/${pendingFiles.length}…`;
+        try { await sbUploadAttachment(pendingFiles[i], saved.id, currentUser.id); }
+        catch (err) { console.error('Upload failed for', pendingFiles[i].name, err); alert(`Upload failed: ${pendingFiles[i].name}\n${err.message}`); }
+      }
+      pendingFiles = [];
+    }
+
     renderAll();
     closeModal();
   } catch (e) {
     alert('Save failed: ' + e.message);
   } finally {
     saveBtn.disabled = false;
+    saveBtn.textContent = origLabel;
   }
 });
 

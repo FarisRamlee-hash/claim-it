@@ -407,6 +407,21 @@
         <label class="form-label" data-i18n="label_notes">Notes</label>
         <textarea class="input textarea" id="f-notes" rows="2" data-i18n-ph="ph_notes" placeholder="Additional remarks…"></textarea>
       </div>
+
+      <div class="form-group">
+        <label class="form-label">Attachments</label>
+        <div class="attach-uploader">
+          <label class="attach-drop" for="f-files">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
+            </svg>
+            <span><strong>Click to upload</strong> &nbsp;PDF, images, or docs &nbsp;(max 25 MB each)</span>
+          </label>
+          <input type="file" id="f-files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.txt,application/pdf,image/*" hidden />
+        </div>
+        <div class="attach-list" id="attachList"></div>
+      </div>
+
       <input type="hidden" id="f-id" />
     </form>
     <div class="modal-footer">

@@ -1113,6 +1113,98 @@ body { display: flex; position: relative; }
   color: #888;
 }
 
+/* ── Attachments ─────────────────────────────────────────── */
+.attach-uploader { display: flex; flex-direction: column; gap: 8px; }
+.attach-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 16px;
+  background: rgba(122,171,255,0.05);
+  border: 1.5px dashed rgba(122,171,255,0.30);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background var(--t), border-color var(--t);
+}
+.attach-drop svg { width: 18px; height: 18px; color: #7aabff; flex-shrink: 0; }
+.attach-drop:hover { background: rgba(122,171,255,0.09); border-color: rgba(122,171,255,0.50); }
+.attach-drop strong { color: var(--text-1); font-weight: 700; }
+
+.attach-list { display: flex; flex-direction: column; gap: 6px; }
+.attach-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-sm);
+  font-size: 12.5px;
+}
+.attach-item.uploading { opacity: 0.6; }
+.attach-icon {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(122,171,255,0.12);
+  color: #7aabff;
+  flex-shrink: 0;
+}
+.attach-icon svg { width: 14px; height: 14px; }
+.attach-icon--pdf   { background: rgba(255,107,107,0.12); color: var(--red); }
+.attach-icon--img   { background: rgba(68,222,140,0.12); color: var(--green); }
+.attach-icon--doc   { background: rgba(122,171,255,0.12); color: #7aabff; }
+.attach-icon--xls   { background: rgba(68,222,140,0.12); color: var(--green); }
+
+.attach-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.attach-name {
+  font-weight: 600;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.attach-name:hover { color: #7aabff; text-decoration: underline; }
+.attach-size { font-size: 11px; color: var(--text-3); }
+
+.attach-remove {
+  width: 26px; height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--glass-border);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background var(--t), color var(--t), border-color var(--t);
+}
+.attach-remove svg { width: 12px; height: 12px; }
+.attach-remove:hover { background: var(--red-dim); color: var(--red); border-color: var(--red-border); }
+
+.attach-spinner {
+  width: 14px; height: 14px;
+  border: 2px solid rgba(122,171,255,0.25);
+  border-top-color: #7aabff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* paperclip indicator on table */
+.attach-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-left: 6px;
+}
+.attach-badge svg { width: 11px; height: 11px; }
+
 /* ── Admin styles ────────────────────────────────────────── */
 .nav-item--admin {
   background: linear-gradient(135deg, rgba(255,201,71,0.12), rgba(255,107,107,0.10)) !important;

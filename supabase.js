@@ -96,6 +96,53 @@ async function sbFetchSettings(userId) {
   };
 }
 
+/* ── Attachments ─────────────────────────────────────────── */
+async function sbUploadAttachment(file, claimId, userId) {
+  const safeName = file.name.replace(/[^\w.\-]/g, '_');
+  const path = `${userId}/${claimId}/${Date.now()}_${safeName}`;
+  const { error: upErr } = await sb.storage.from('attachments').upload(path, file, {
+    contentType: file.type || 'application/octet-stream',
+    upsert: false,
+  });
+  if (upErr) throw upErr;
+  const { data, error } = await sb.from('claim_attachments').insert({
+    claim_id:  claimId,
+    user_id:   userId,
+    file_path: path,
+    file_name: file.name,
+    file_size: file.size,
+    mime_type: file.type || null,
+  }).select().single();
+  if (error) { await sb.storage.from('attachments').remove([path]); throw error; }
+  return data;
+}
+
+async function sbListAttachments(claimId) {
+  const { data, error } = await sb.from('claim_attachments').select('*').eq('claim_id', claimId).order('uploaded_at', { ascending: false });
+  if (error) { console.error(error); return []; }
+  return data;
+}
+
+async function sbDeleteAttachment(att) {
+  await sb.storage.from('attachments').remove([att.file_path]);
+  await sb.from('claim_attachments').delete().eq('id', att.id);
+}
+
+async function sbGetSignedUrl(filePath) {
+  const { data, error } = await sb.storage.from('attachments').createSignedUrl(filePath, 60 * 10); // 10 min
+  if (error) { console.error(error); return null; }
+  return data.signedUrl;
+}
+
+async function sbAttachmentCounts(claimIds) {
+  if (!claimIds || !claimIds.length) return {};
+  const { data, error } = await sb.from('claim_attachments').select('claim_id').in('claim_id', claimIds);
+  if (error) { console.error(error); return {}; }
+  const counts = {};
+  data.forEach(r => { counts[r.claim_id] = (counts[r.claim_id] || 0) + 1; });
+  return counts;
+}
+
 /* ── Admin queries ───────────────────────────────────────── */
 async function sbIsAdmin(userId) {
   const { data, error } = await sb.from('profiles').select('is_admin').eq('user_id', userId).maybeSingle();
