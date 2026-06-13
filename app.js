@@ -454,6 +454,9 @@ function renderTable() {
       <td>${statusBadge(c.status)}</td>
       <td>
         <div class="actions">
+          <button class="icon-btn icon-btn--pay" title="Record payment" data-action="pay" data-id="${c.id}" ${c.status === 'paid' ? 'disabled' : ''}>
+            <svg viewBox="0 0 20 20" fill="currentColor"><path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z"/><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 7.234 6 8.027 6 9c0 .973.602 1.766 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V17a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 15.766 14 14.973 14 14s-.602-1.766-1.324-2.246A4.535 4.535 0 0011 11.092V9.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V6z" clip-rule="evenodd"/></svg>
+          </button>
           <button class="icon-btn" title="Print" data-action="print" data-id="${c.id}">
             <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v3a2 2 0 002 2h1v2a2 2 0 002 2h6a2 2 0 002-2v-2h1a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm0 8H7v4h6v-4z" clip-rule="evenodd"/></svg>
           </button>
@@ -476,6 +479,7 @@ tableBody.addEventListener('click', e => {
   if (action === 'edit')   openEditModal(id);
   if (action === 'delete') openDeleteModal(id);
   if (action === 'print')  printClaim(id);
+  if (action === 'pay')    openPayModal(id);
 });
 
 searchInput.addEventListener('input', renderTable);
@@ -728,6 +732,95 @@ function applyCompanyToSidebar() {
   companyName.textContent    = settings.name;
   companyInitial.textContent = (settings.name || 'M').trim().charAt(0).toUpperCase();
 }
+
+/* ── Record Payment ──────────────────────────────────────── */
+const payOverlay     = $('payOverlay');
+const payClose       = $('payClose');
+const payCancelBtn   = $('payCancelBtn');
+const payConfirmBtn  = $('payConfirmBtn');
+const payAmount      = $('payAmount');
+const payDate        = $('payDate');
+const payQuickFull   = $('payQuickFull');
+const payQuickHalf   = $('payQuickHalf');
+const payResult      = $('payResult');
+let payingClaim = null;
+
+function openPayModal(id) {
+  const c = claims.find(x => x.id === id);
+  if (!c) return;
+  payingClaim = c;
+  const nett = nettOf(c);
+  const outstanding = outstandingOf(c);
+  $('payClaimNo').textContent     = c.claimNo;
+  $('payProject').textContent     = c.project;
+  $('payNett').textContent        = fmtMoney(nett);
+  $('payAlready').textContent     = fmtMoney(c.amountPaid);
+  $('payOutstanding').textContent = fmtMoney(outstanding);
+  payAmount.value = outstanding.toFixed(2);
+  payDate.value   = new Date().toISOString().slice(0, 10);
+  updatePayResult();
+  payOverlay.classList.add('open');
+  setTimeout(() => payAmount.select(), 100);
+}
+function closePayModal() { payOverlay.classList.remove('open'); payingClaim = null; }
+
+function updatePayResult() {
+  if (!payingClaim) return;
+  const c = payingClaim;
+  const amt = parseFloat(payAmount.value) || 0;
+  const newPaid = Number(c.amountPaid) + amt;
+  const nett = nettOf(c);
+  const remaining = Math.max(0, nett - newPaid);
+  if (amt <= 0) {
+    payResult.textContent = '';
+    payResult.classList.remove('warn');
+  } else if (remaining <= 0.01) {
+    payResult.textContent = `✓ This will mark claim as fully PAID`;
+    payResult.classList.remove('warn');
+  } else {
+    payResult.textContent = `After this payment, ${fmtMoney(remaining)} will still be outstanding`;
+    payResult.classList.add('warn');
+  }
+}
+payAmount.addEventListener('input', updatePayResult);
+payQuickFull.addEventListener('click', () => { payAmount.value = outstandingOf(payingClaim).toFixed(2); updatePayResult(); });
+payQuickHalf.addEventListener('click', () => { payAmount.value = (outstandingOf(payingClaim) / 2).toFixed(2); updatePayResult(); });
+
+payClose.addEventListener('click', closePayModal);
+payCancelBtn.addEventListener('click', closePayModal);
+payOverlay.addEventListener('click', e => { if (e.target === payOverlay) closePayModal(); });
+
+payConfirmBtn.addEventListener('click', async () => {
+  if (!payingClaim) return;
+  const amt = parseFloat(payAmount.value) || 0;
+  if (amt <= 0) { alert('Enter a payment amount greater than 0'); return; }
+
+  const c = payingClaim;
+  const newPaid = Number(c.amountPaid) + amt;
+  const nett = nettOf(c);
+  const newStatus = newPaid >= nett - 0.01 ? 'paid' : c.status === 'overdue' ? 'overdue' : 'pending';
+
+  const updated = { ...c, amountPaid: newPaid, status: newStatus };
+  // Append a payment note line for audit
+  const noteLine = `[${payDate.value}] Payment received: ${fmtMoney(amt)}`;
+  updated.notes = (c.notes ? c.notes + '\n' : '') + noteLine;
+
+  payConfirmBtn.disabled = true;
+  const orig = payConfirmBtn.textContent;
+  payConfirmBtn.textContent = 'Recording…';
+  try {
+    const saved = await sbUpsertClaim(updated, currentUser.id);
+    const i = claims.findIndex(x => x.id === c.id);
+    if (i !== -1) claims[i] = saved;
+    renderAll();
+    closePayModal();
+  } catch (e) {
+    alert('Failed to record payment: ' + e.message);
+  } finally {
+    payConfirmBtn.disabled = false;
+    payConfirmBtn.textContent = orig;
+  }
+});
 
 /* ── Print / PDF ─────────────────────────────────────────── */
 function printClaim(id) {

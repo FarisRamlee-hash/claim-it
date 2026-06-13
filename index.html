@@ -431,6 +431,46 @@
   </div>
 </div>
 
+<!-- RECORD PAYMENT MODAL -->
+<div class="modal-overlay" id="payOverlay">
+  <div class="modal modal--sm">
+    <div class="modal-header">
+      <h2 class="modal-title">Record Payment</h2>
+      <button class="modal-close" id="payClose">
+        <svg viewBox="0 0 20 20" fill="currentColor" width="20" height="20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="pay-summary">
+        <div class="pay-summary-row"><span>Claim</span><strong id="payClaimNo">—</strong></div>
+        <div class="pay-summary-row"><span>Project</span><strong id="payProject">—</strong></div>
+        <div class="pay-summary-row"><span>Nett amount</span><strong id="payNett">—</strong></div>
+        <div class="pay-summary-row"><span>Already paid</span><strong id="payAlready">—</strong></div>
+        <div class="pay-summary-row pay-summary-row--out"><span>Outstanding</span><strong id="payOutstanding">—</strong></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Payment amount (RM) *</label>
+          <input type="number" class="input" id="payAmount" min="0" step="0.01" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Payment date</label>
+          <input type="date" class="input" id="payDate" />
+        </div>
+      </div>
+      <div class="pay-quick">
+        <button type="button" class="pay-chip" id="payQuickFull">Full outstanding</button>
+        <button type="button" class="pay-chip" id="payQuickHalf">Half</button>
+      </div>
+      <div class="pay-result" id="payResult"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="payCancelBtn">Cancel</button>
+      <button class="btn btn-primary" id="payConfirmBtn">Record Payment</button>
+    </div>
+  </div>
+</div>
+
 <!-- DELETE CONFIRM MODAL -->
 <div class="modal-overlay" id="deleteOverlay">
   <div class="modal modal--sm">

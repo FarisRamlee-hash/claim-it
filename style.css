@@ -599,6 +599,8 @@ body { display: flex; position: relative; }
 .icon-btn svg { width: 13px; height: 13px; }
 .icon-btn:hover { background: var(--bg-surface-hover); color: var(--text-1); border-color: rgba(255,255,255,0.2); }
 .icon-btn--danger:hover { background: var(--red-dim); color: var(--red); border-color: var(--red-border); }
+.icon-btn--pay:hover:not([disabled]) { background: var(--green-dim); color: var(--green); border-color: var(--green-border); }
+.icon-btn[disabled] { opacity: 0.35; cursor: not-allowed; }
 
 /* ── Modal ───────────────────────────────────────────────── */
 .modal-overlay {
@@ -1112,6 +1114,56 @@ body { display: flex; position: relative; }
   font-size: 10px;
   color: #888;
 }
+
+/* ── Record Payment ──────────────────────────────────────── */
+.pay-summary {
+  background: var(--bg-surface);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--r-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.pay-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+}
+.pay-summary-row span { color: var(--text-3); }
+.pay-summary-row strong { color: var(--text-1); font-weight: 700; letter-spacing: -0.2px; }
+.pay-summary-row--out { padding-top: 6px; border-top: 1px dashed var(--glass-border); margin-top: 2px; }
+.pay-summary-row--out strong { color: var(--red); font-size: 14px; }
+
+.pay-quick {
+  display: flex;
+  gap: 8px;
+}
+.pay-chip {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--glass-border);
+  background: var(--bg-surface);
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background var(--t), color var(--t), border-color var(--t);
+}
+.pay-chip:hover { background: rgba(122,171,255,0.10); color: #7aabff; border-color: rgba(122,171,255,0.30); }
+
+.pay-result {
+  font-size: 12px;
+  color: var(--green);
+  text-align: center;
+  min-height: 16px;
+  font-weight: 600;
+}
+.pay-result.warn { color: var(--amber); }
 
 /* ── Attachments ─────────────────────────────────────────── */
 .attach-uploader { display: flex; flex-direction: column; gap: 8px; }
